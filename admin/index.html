@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard - PrimeTrade</title>
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">PrimeTrade Admin</div>
+      <a href="index.html" class="nav-link active">Dashboard</a>
+      <a href="users.html" class="nav-link">Users</a>
+      <a href="products.html" class="nav-link">Products</a>
+      <a href="orders.html" class="nav-link">Orders</a>
+      <a href="deposits.html" class="nav-link">Deposits</a>
+      <a href="withdrawals.html" class="nav-link">Withdrawals</a>
+      <a href="payment.html" class="nav-link">Payment</a>
+      <a href="referrals.html" class="nav-link">Referrals</a>
+      <a href="support.html" class="nav-link">Support</a>
+      <a href="settings.html" class="nav-link">Settings</a>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">Menu</button>
+        <h1>Admin Dashboard</h1>
+        <div class="user-info">
+          <span id="adminEmail">Loading...</span>
+          <button class="btn btn-secondary" id="logoutBtn">Logout</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Total Users</div>
+            <div class="stat-value" id="totalUsers">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Orders</div>
+            <div class="stat-value" id="totalOrders">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Pending Deposits</div>
+            <div class="stat-value" id="pendingDeposits">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Pending Withdrawals</div>
+            <div class="stat-value" id="pendingWithdrawals">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Recent Users</div>
+            <a href="users.html" class="btn">View All</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Joined</th>
+                </tr>
+              </thead>
+              <tbody id="recentUsers">
+                <tr><td colspan="3" class="loading">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function escapeHtml(value) { return String(value ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c])); }
+    function getToken() {
+      return localStorage.getItem('token');
+    }
+    function getUser() {
+      try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; }
+    }
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('refresh_token');
+      localStorage.removeItem('user');
+      localStorage.removeItem('profile');
+      window.location.href = '/login.html';
+    }
+
+    async function loadAdminDashboard() {
+      const token = getToken();
+      if (!token) { window.location.href = '/login.html'; return; }
+      const user = getUser();
+      document.getElementById('adminEmail').textContent = user.email || 'Admin';
+
+      try {
+        const res = await fetch('/api/admin/dashboard', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (res.status === 401) { logout(); return; }
+        const data = await res.json();
+
+        document.getElementById('totalUsers').textContent = data.total_users || 0;
+        document.getElementById('totalOrders').textContent = data.total_orders || 0;
+        document.getElementById('pendingDeposits').textContent = data.pending_deposits || 0;
+        document.getElementById('pendingWithdrawals').textContent = data.pending_withdrawals || 0;
+
+        const tbody = document.getElementById('recentUsers');
+        const users = data.recent_users || [];
+        if (!users.length) {
+          tbody.innerHTML = '<tr><td colspan="3" class="loading">No users found</td></tr>';
+          return;
+        }
+        tbody.innerHTML = users.map(u => `
+          <tr>
+            <td>${escapeHtml(u.full_name || '-')}</td>
+            <td>${escapeHtml(u.email || '-')}</td>
+            <td>${u.created_at ? new Date(u.created_at).toLocaleString() : '-'}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+    loadAdminDashboard();
+  </script>
+</body>
+</html>

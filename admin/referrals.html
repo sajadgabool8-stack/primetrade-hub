@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Referral Management - PrimeTrade Admin</title>
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">PrimeTrade Admin</div>
+      <a href="index.html" class="nav-link">Dashboard</a>
+      <a href="users.html" class="nav-link">Users</a>
+      <a href="products.html" class="nav-link">Products</a>
+      <a href="orders.html" class="nav-link">Orders</a>
+      <a href="deposits.html" class="nav-link">Deposits</a>
+      <a href="withdrawals.html" class="nav-link">Withdrawals</a>
+      <a href="payment.html" class="nav-link">Payment</a>
+      <a href="referrals.html" class="nav-link active">Referrals</a>
+      <a href="support.html" class="nav-link">Support</a>
+      <a href="settings.html" class="nav-link">Settings</a>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">Menu</button>
+        <h1>All Referrals</h1>
+        <div class="user-info">
+          <span id="adminEmail">Loading...</span>
+          <button class="btn btn-secondary" id="logoutBtn">Logout</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Referral List</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Referrer</th>
+                  <th>Referred User</th>
+                  <th>Joined Date</th>
+                </tr>
+              </thead>
+              <tbody id="referralTableBody">
+                <tr><td colspan="3" class="loading">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/admin.js"></script>
+<script src="../js/admin-referrals.js"></script>
+</body>
+</html>

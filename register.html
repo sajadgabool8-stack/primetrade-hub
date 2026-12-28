@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register - PrimeTrade</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="auth-page">
+
+  <div class="auth-box">
+    <div class="auth-logo">PrimeTrade</div>
+    <div class="auth-subtitle">Create your account</div>
+
+    <form id="registerForm">
+      <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input type="text" id="full_name" placeholder="Full name" required />
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" placeholder="Enter email" autocomplete="email" required />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required />
+      </div>
+
+      <div class="form-group">
+        <label for="referral_code">Referral Code (Optional)</label>
+        <input type="text" id="referral_code" placeholder="Referral code" />
+      </div>
+
+      <button type="submit" class="btn btn-block" id="registerBtn">Register</button>
+
+      <div class="alert" id="message"></div>
+
+      <div class="auth-footer">
+        Already have an account?
+        <a href="/login.html">Login</a>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById('registerForm');
+    const messageEl = document.getElementById('message');
+    const registerBtn = document.getElementById('registerBtn');
+
+    function showMessage(text, success = false) {
+      messageEl.textContent = text || '';
+      messageEl.className = 'alert ' + (success ? 'alert-success' : 'alert-error');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const full_name = document.getElementById('full_name').value.trim();
+      const email = document.getElementById('email').value.trim().toLowerCase();
+      const password = document.getElementById('password').value;
+      const referral_code = document.getElementById('referral_code').value.trim() || new URLSearchParams(window.location.search).get('ref') || '';
+      document.getElementById('referral_code').value = referral_code;
+
+      showMessage('');
+
+      if (!full_name || !email || !password) {
+        showMessage('Please fill all required fields');
+        return;
+      }
+
+      registerBtn.disabled = true;
+      registerBtn.textContent = 'Creating account...';
+
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            full_name,
+            email,
+            password,
+            referral_code: referral_code || null
+          })
+        });
+
+        const text = await res.text();
+        let data;
+
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error('Server response: ' + text);
+        }
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Registration failed');
+        }
+
+        showMessage('Account created successfully. Redirecting...', true);
+
+        setTimeout(() => {
+          window.location.href = '/login.html';
+        }, 1200);
+
+      } catch (error) {
+        console.error('Register error:', error);
+        showMessage(error.message || 'Something went wrong');
+      } finally {
+        registerBtn.disabled = false;
+        registerBtn.textContent = 'Register';
+      }
+    });
+  </script>
+
+</body>
+</html>

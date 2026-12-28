@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Products - PrimeTrade</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">PrimeTrade</div>
+      <a href="/dashboard.html" class="nav-link">Dashboard</a>
+      <a href="/products.html" class="nav-link active">Products</a>
+      <a href="/orders.html" class="nav-link">My Orders</a>
+      <a href="/deposit.html" class="nav-link">Deposit</a>
+      <a href="/withdraw.html" class="nav-link">Withdraw</a>
+      <a href="/referral.html" class="nav-link">Referral</a>
+      <a href="/profile.html" class="nav-link">Profile</a>
+      <a href="/messages.html" class="nav-link">Messages</a>
+      <a href="/support.html" class="nav-link">Support</a>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">Menu</button>
+        <h1>Investment Products</h1>
+        <div class="user-info">
+          <span id="userEmail">Loading...</span>
+          <button class="btn btn-secondary" id="logoutBtn">Logout</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <p class="notice">Displayed percentages are illustrative projections only, not guaranteed earnings. Product purchases and any financial activity carry risk.</p>
+        <div class="product-grid" id="productList">
+          <div class="loading">Loading products...</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/auth.js"></script>
+<script src="/js/products.js"></script>
+</body>
+</html>

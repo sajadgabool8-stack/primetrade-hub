@@ -1,0 +1,49 @@
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!requireAuth()) return;
+  const user = getUser();
+  document.getElementById('userEmail').textContent = user.email || 'User';
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  await loadProducts();
+});
+
+async function loadProducts() {
+  const container = document.getElementById('productList');
+  try {
+    const res = await apiRequest('/api/user/products');
+    const data = await res.json();
+    if (!data.success || !data.products || data.products.length === 0) {
+      container.innerHTML = '<div class="loading">No products available</div>';
+      return;
+    }
+    container.innerHTML = data.products.map(p => `
+      <div class="product-card">
+        <img src="${escapeHtml(safeImageUrl(p.image_url))}" alt="${escapeHtml(p.name)}" class="product-image" />
+        <div class="product-body">
+          <h3 class="product-title">${escapeHtml(p.name)}</h3>
+          <div class="product-meta">Duration: ${Math.ceil((p.duration_minutes || 0) / 60)} Hours | Profit: ${p.profit_percent}%</div>
+          <div class="product-price">Rs ${p.price}</div><p class="notice">Projected figures are illustrative only and are not guaranteed earnings.</p>
+          <button class="btn btn-block" onclick="buyProduct(${p.id})">Buy Now</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    console.error(err);
+    container.innerHTML = '<div class="loading">Failed to load products</div>';
+  }
+}
+
+async function buyProduct(productId) {
+  if (!confirm('Are you sure you want to buy this product?')) return;
+  try {
+    const res = await apiRequest('/api/user/orders', {
+      method: 'POST',
+      body: JSON.stringify({ product_id: productId })
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Purchase failed');
+    alert('Product purchased successfully!');
+    window.location.href = '/orders.html';
+  } catch (err) {
+    alert(err.message);
+  }
+}

@@ -1,0 +1,36 @@
+const { supabaseAdmin } = require('../../lib/supabase');
+const { requireUser } = require('../../lib/auth');
+const { sendJson, handleError, parseJsonBody, validPositiveAmount } = require('../../lib/helpers');
+module.exports = async (req, res) => {
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  try {
+    const auth = await requireUser(req);
+    if (auth.error) return sendJson(res, auth.status, { error: auth.error });
+    if (req.method === 'GET') {
+      const { data, error } = await supabaseAdmin.from('withdrawals').select('*').eq('user_id', auth.user.id).order('created_at', { ascending: false });
+      if (error) throw error;
+      return sendJson(res, 200, { success: true, withdrawals: data || [] });
+    }
+    if (req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const amount = validPositiveAmount(body.amount);
+      if (!amount) return sendJson(res, 400, { error: 'Enter a valid withdrawal amount' });
+      const { data: settings, error: settingsError } = await supabaseAdmin.from('settings').select('min_withdrawal,is_withdrawal_enabled').order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (settingsError) throw settingsError;
+      if (settings?.is_withdrawal_enabled === false) return sendJson(res, 403, { error: 'Withdrawals are currently disabled' });
+      if (amount < Number(settings?.min_withdrawal || 0)) return sendJson(res, 400, { error: `Minimum withdrawal is Rs ${Number(settings.min_withdrawal)}` });
+      const paymentMethod = String(body.payment_method || body.withdraw_method || '').trim();
+      const accountDetails = String(body.account_details || body.account_number || '').trim();
+      if (!paymentMethod || !accountDetails) return sendJson(res, 400, { error: 'Payment method and account details are required' });
+      const { data, error } = await supabaseAdmin.rpc('pt_create_withdrawal', {
+        p_user_id: auth.user.id, p_amount: amount, p_payment_method: paymentMethod, p_account_details: accountDetails
+      });
+      if (error) {
+        if (error.message?.includes('Insufficient balance')) return sendJson(res, 400, { error: 'Insufficient available balance' });
+        throw error;
+      }
+      return sendJson(res, 201, { success: true, withdrawal: data });
+    }
+    return sendJson(res, 405, { error: 'Method not allowed' });
+  } catch (error) { return handleError(res, error); }
+};

@@ -1,0 +1,35 @@
+const { supabaseAdmin } = require('../../lib/supabase');
+const { requireAdmin } = require('../../lib/auth');
+const { sendJson, handleError, parseJsonBody, validPositiveAmount } = require('../../lib/helpers');
+module.exports = async (req, res) => {
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  try {
+    const auth = await requireAdmin(req);
+    if (auth.error) return sendJson(res, auth.status, { error: auth.error });
+    if (req.method === 'GET') {
+      const { data, error } = await supabaseAdmin.from('products').select('*').order('created_at', { ascending: false });
+      if (error) throw error;
+      return sendJson(res, 200, { success: true, products: data || [] });
+    }
+    if (req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (body.action === 'delete' || body.delete === true) {
+        if (!body.id) return sendJson(res, 400, { error: 'Product id required' });
+        const { data, error } = await supabaseAdmin.from('products').update({ is_active: false, updated_at: new Date().toISOString() }).eq('id', body.id).select('*').single();
+        if (error) throw error;
+        return sendJson(res, 200, { success: true, product: data });
+      }
+      const price = validPositiveAmount(body.price);
+      const profit = Number(body.profit_percent ?? body.profit_percentage ?? 0);
+      const duration = Number(body.duration_minutes ?? (Number(body.duration_hours) * 60));
+      if (!String(body.name || '').trim() || !price || !Number.isFinite(profit) || profit < 0 || profit > 1000 || !Number.isFinite(duration) || duration < 1 || duration > 525600) return sendJson(res, 400, { error: 'Enter valid product name, price, profit percentage and duration' });
+      const payload = { name: String(body.name).trim(), description: body.description || null, price, profit_percent: profit, duration_minutes: duration, image_url: body.image_url || null, is_active: body.is_active ?? true, updated_at: new Date().toISOString() };
+      let result;
+      if (body.id) result = await supabaseAdmin.from('products').update(payload).eq('id', body.id).select('*').single();
+      else result = await supabaseAdmin.from('products').insert(payload).select('*').single();
+      if (result.error) throw result.error;
+      return sendJson(res, body.id ? 200 : 201, { success: true, product: result.data });
+    }
+    return sendJson(res, 405, { error: 'Method not allowed' });
+  } catch (error) { return handleError(res, error); }
+};

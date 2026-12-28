@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support - PrimeTrade</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">PrimeTrade</div>
+      <a href="/dashboard.html" class="nav-link">Dashboard</a>
+      <a href="/products.html" class="nav-link">Products</a>
+      <a href="/orders.html" class="nav-link">My Orders</a>
+      <a href="/deposit.html" class="nav-link">Deposit</a>
+      <a href="/withdraw.html" class="nav-link">Withdraw</a>
+      <a href="/referral.html" class="nav-link">Referral</a>
+      <a href="/profile.html" class="nav-link">Profile</a>
+      <a href="/messages.html" class="nav-link">Messages</a>
+      <a href="/support.html" class="nav-link active">Support</a>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">Menu</button>
+        <h1>Submit Support Ticket</h1>
+        <div class="user-info">
+          <span id="userEmail">Loading...</span>
+          <button class="btn btn-secondary" id="logoutBtn">Logout</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Create New Ticket</div>
+          </div>
+          <form id="supportForm">
+            <div class="form-group">
+              <label for="ticketSubject">Subject</label>
+              <input type="text" id="ticketSubject" required />
+            </div>
+            <div class="form-group">
+              <label for="ticketMessage">Message</label>
+              <textarea id="ticketMessage" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-block" id="ticketBtn">Send Ticket</button>
+            <div class="alert" id="message"></div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/auth.js"></script>
+<script src="/js/support.js"></script>
+</body>
+</html>

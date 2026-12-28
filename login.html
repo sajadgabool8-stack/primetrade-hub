@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login - PrimeTrade</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="auth-page">
+
+  <div class="auth-box">
+    <div class="auth-logo">PrimeTrade</div>
+    <div class="auth-subtitle">Welcome back, please login</div>
+
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" placeholder="Enter email" autocomplete="email" required />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="Enter password" autocomplete="current-password" required />
+      </div>
+
+      <button type="submit" class="btn btn-block" id="loginBtn">Login</button>
+
+      <div class="alert" id="message"></div>
+
+      <div class="auth-footer">
+        Don't have an account?
+        <a href="/register.html">Register</a>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const messageEl = document.getElementById('message');
+    const loginBtn = document.getElementById('loginBtn');
+
+    function showMessage(text, success = false) {
+      messageEl.textContent = text || '';
+      messageEl.className = 'alert ' + (success ? 'alert-success' : 'alert-error');
+    }
+
+    function saveAuth(data) {
+      if (data.token) localStorage.setItem('token', data.token);
+      if (data.refresh_token) localStorage.setItem('refresh_token', data.refresh_token);
+      if (data.user) localStorage.setItem('user', JSON.stringify(data.user));
+      if (data.profile) localStorage.setItem('profile', JSON.stringify(data.profile));
+    }
+
+    function redirectByRole(profile) {
+      const role = profile?.role || 'user';
+
+      if (role === 'admin') {
+        window.location.href = '/admin/index.html';
+      } else {
+        window.location.href = '/dashboard.html';
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const email = emailInput.value.trim().toLowerCase();
+      const password = passwordInput.value;
+
+      showMessage('');
+
+      if (!email || !password) {
+        showMessage('Email and password are required');
+        return;
+      }
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Logging in...';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        const text = await res.text();
+        let data;
+
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error('Server response: ' + text);
+        }
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Login failed');
+        }
+
+        saveAuth(data);
+        showMessage('Login successful', true);
+
+        setTimeout(() => {
+          redirectByRole(data.profile);
+        }, 500);
+
+      } catch (error) {
+        console.error('Login error:', error);
+        showMessage(error.message || 'Something went wrong');
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Login';
+      }
+    });
+  </script>
+
+</body>
+</html>
