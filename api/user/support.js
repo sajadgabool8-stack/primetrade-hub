@@ -1,6 +1,13 @@
-const { supabase, supabaseAdmin } = require('../../lib/supabase');
+const { supabaseAdmin, supabase } = require('../../lib/supabase');
 const { requireUser } = require('../../lib/auth');
-const { sendJson, handleError, parseJsonBody } = require('../../lib/helpers');
+const {
+  sendJson,
+  handleError,
+  parseJsonBody
+} = require('../../lib/helpers');
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -8,7 +15,7 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+    return res.status(204).end();
   }
 
   try {
@@ -24,6 +31,10 @@ module.exports = async (req, res) => {
       const { ticket_id } = req.query;
 
       if (ticket_id) {
+        if (!UUID_PATTERN.test(String(ticket_id))) {
+          return sendJson(res, 400, { error: 'Invalid ticket ID' });
+        }
+
         const [ticketRes, messagesRes] = await Promise.all([
           client
             .from('support_tickets')
@@ -31,6 +42,7 @@ module.exports = async (req, res) => {
             .eq('id', ticket_id)
             .eq('user_id', auth.user.id)
             .single(),
+
           client
             .from('support_messages')
             .select('*')
@@ -44,7 +56,7 @@ module.exports = async (req, res) => {
         return sendJson(res, 200, {
           success: true,
           ticket: ticketRes.data,
-          messages: messagesRes.data
+          messages: messagesRes.data || []
         });
       }
 
@@ -58,7 +70,7 @@ module.exports = async (req, res) => {
 
       return sendJson(res, 200, {
         success: true,
-        tickets: data
+        tickets: data || []
       });
     }
 
@@ -66,27 +78,40 @@ module.exports = async (req, res) => {
       const body = await parseJsonBody(req);
 
       if (body.action === 'reply') {
-        if (!body.ticket_id || !body.message) {
-          return sendJson(res, 400, { error: 'Ticket id and message required' });
+        const ticketId = String(body.ticket_id || '');
+        const message = String(body.message || '').trim();
+
+        if (!UUID_PATTERN.test(ticketId) || !message) {
+          return sendJson(res, 400, {
+            error: 'Valid ticket ID and message are required'
+          });
         }
 
         const { data: ticket, error: ticketError } = await client
           .from('support_tickets')
           .select('id,status')
-          .eq('id', body.ticket_id)
+          .eq('id', ticketId)
           .eq('user_id', auth.user.id)
           .single();
 
         if (ticketError) throw ticketError;
-        if (!ticket) return sendJson(res, 404, { error: 'Ticket not found' });
-        if (ticket.status === 'closed') return sendJson(res, 409, { error: 'This ticket is closed. Create a new ticket to contact support.' });
+
+        if (!ticket) {
+          return sendJson(res, 404, { error: 'Ticket not found' });
+        }
+
+        if (ticket.status === 'closed') {
+          return sendJson(res, 409, {
+            error: 'This ticket is closed. Create a new ticket to contact support.'
+          });
+        }
 
         const { data, error } = await client
           .from('support_messages')
           .insert({
-            ticket_id: body.ticket_id,
+            ticket_id: ticketId,
             sender_id: auth.user.id,
-            message: body.message,
+            message,
             is_admin: false
           })
           .select('*')
@@ -94,23 +119,38 @@ module.exports = async (req, res) => {
 
         if (error) throw error;
 
-        await client
+        const { error: updateError } = await client
           .from('support_tickets')
-          .update({ status: 'pending', updated_at: new Date().toISOString() })
-          .eq('id', body.ticket_id);
+          .update({
+            status: 'pending',
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', ticketId)
+          .eq('user_id', auth.user.id);
 
-        return sendJson(res, 201, { success: true, message: data });
+        if (updateError) throw updateError;
+
+        return sendJson(res, 201, {
+          success: true,
+          message: data
+        });
       }
 
-      if (!body.subject || !body.message) {
-        return sendJson(res, 400, { error: 'Subject and message required' });
+      const subject = String(body.subject || '').trim();
+      const message = String(body.message || '').trim();
+
+      if (!subject || !message) {
+        return sendJson(res, 400, {
+          error: 'Subject and message required'
+        });
       }
 
       const { data: ticket, error: ticketError } = await client
         .from('support_tickets')
         .insert({
           user_id: auth.user.id,
-          subject: body.subject,
+          subject,
+          message,
           status: 'pending',
           priority: body.priority || 'normal'
         })
@@ -119,21 +159,35 @@ module.exports = async (req, res) => {
 
       if (ticketError) throw ticketError;
 
-      const { error: messageError } = await client
+      const { data: messageData, error: messageError } = await client
         .from('support_messages')
         .insert({
           ticket_id: ticket.id,
           sender_id: auth.user.id,
-          message: body.message,
+          message,
           is_admin: false
+        })
+        .select('*')
+        .single();
+
+      if (messageError) {
+        console.error('Support message insert failed:', messageError);
+        return sendJson(res, 500, {
+          error: 'Ticket was created, but its message could not be saved. Please contact support.'
         });
+      }
 
-      if (messageError) throw messageError;
-
-      return sendJson(res, 201, { success: true, ticket });
+      return sendJson(res, 201, {
+        success: true,
+        ticket,
+        message: messageData
+      });
     }
 
-    return sendJson(res, 405, { error: 'Method not allowed' });
+    return sendJson(res, 405, {
+      error: 'Method not allowed'
+    });
+
   } catch (error) {
     return handleError(res, error);
   }

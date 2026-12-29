@@ -1,7 +1,225 @@
-document.addEventListener('DOMContentLoaded',async()=>{if(!requireAuth())return;const u=getUser();document.getElementById('userEmail').textContent=u.email||'User';document.getElementById('logoutBtn').addEventListener('click',logout);document.getElementById('supportForm').addEventListener('submit',createTicket);document.getElementById('ticketSelect').addEventListener('change',loadThread);document.getElementById('ticketReplyForm').addEventListener('submit',replyTicket);await Promise.all([loadTickets(),loadSupportContacts()]);});
-async function createTicket(e){e.preventDefault();try{const r=await apiRequest('/api/user/support',{method:'POST',body:JSON.stringify({subject:document.getElementById('ticketSubject').value.trim(),message:document.getElementById('ticketMessage').value.trim()})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Ticket failed');e.target.reset();showToast('Support ticket created','success');await loadTickets();}catch(x){showToast(x.message,'error');}}
-async function loadTickets(){try{const r=await apiRequest('/api/user/support');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load tickets');const s=document.getElementById('ticketSelect');s.innerHTML=(d.tickets||[]).map(t=>`<option value="${t.id}">#${t.id} · ${escapeHtml(t.subject)} · ${escapeHtml(t.status)}</option>`).join('')||'<option value="">No tickets</option>';if(s.value)await loadThread();}catch(e){showToast(e.message,'error');}}
-async function loadThread(){const id=document.getElementById('ticketSelect').value;const box=document.getElementById('ticketThread');if(!id){box.innerHTML='<p class="muted">Select a ticket to view replies.</p>';return;}try{const r=await apiRequest('/api/user/support?ticket_id='+encodeURIComponent(id));const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load ticket');box.innerHTML=(d.messages||[]).map(m=>`<div class="chat-message ${m.is_admin?'admin':'user'}"><b>${m.is_admin?'PrimeTrade Support':'You'}</b><p>${escapeHtml(m.message)}</p><small>${new Date(m.created_at).toLocaleString()}</small></div>`).join('')||'<p>No replies yet.</p>';box.scrollTop=box.scrollHeight;}catch(e){showToast(e.message,'error');}}
-async function replyTicket(e){e.preventDefault();const id=document.getElementById('ticketSelect').value;if(!id)return showToast('Select a ticket first','warning');const field=document.getElementById('ticketReply');try{const r=await apiRequest('/api/user/support',{method:'POST',body:JSON.stringify({action:'reply',ticket_id:id,message:field.value.trim()})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Reply failed');field.value='';showToast('Reply sent','success');await loadThread();}catch(x){showToast(x.message,'error');}}
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!requireAuth()) return;
 
-async function loadSupportContacts(){const box=document.getElementById('supportChannels');if(!box)return;try{const r=await apiRequest('/api/user/support-channels');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load support contacts');const icons={whatsapp:'◉',telegram:'➤',live_support:'✦'};box.innerHTML=(d.channels||[]).map(c=>{let href=c.contact_value||'';if(c.channel==='whatsapp'&&href&&!/^https?:/i.test(href))href='https://wa.me/'+href.replace(/\D/g,'');if(c.channel==='telegram'&&href&&!/^https?:/i.test(href))href='https://t.me/'+href.replace(/^@/,'');return `<a class="support-channel" href="${escapeHtml(href||'#')}" ${href?'target="_blank" rel="noopener"':''}><span class="support-channel-icon">${icons[c.channel]||'✦'}</span><span><b>${escapeHtml(c.label)}</b><small>${escapeHtml(c.channel.replace('_',' '))}</small></span><span class="support-channel-arrow">↗</span></a>`;}).join('')||'<p class="muted">Support contacts will be available soon. You can still submit a ticket below.</p>';}catch(e){box.innerHTML='<p class="muted">Contact options are temporarily unavailable. Please submit a support ticket.</p>';}}
+  const user = getUser();
+  document.getElementById('userEmail').textContent = user.email || 'User';
+
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  document.getElementById('supportForm').addEventListener('submit', createTicket);
+  document.getElementById('ticketSelect').addEventListener('change', loadThread);
+  document.getElementById('ticketReplyForm').addEventListener('submit', replyTicket);
+
+  await Promise.all([loadChannels(), loadTickets()]);
+});
+
+async function loadChannels() {
+  const box = document.getElementById('supportChannels');
+
+  try {
+    const response = await apiRequest('/api/user/support-channels');
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Could not load support contacts');
+    }
+
+    const channels = result.channels || [];
+
+    if (!channels.length) {
+      box.innerHTML = '<p class="muted">No support channels are currently available.</p>';
+      return;
+    }
+
+    box.innerHTML = channels.map(channel => {
+      const type = String(channel.type || '').toLowerCase();
+      const value = String(channel.value || '').trim();
+
+      let url = value;
+      let icon = '💬';
+
+      if (type === 'whatsapp') {
+        icon = '🟢';
+        url = /^https?:\/\//i.test(value)
+          ? value
+          : 'https://wa.me/' + value.replace(/\D/g, '');
+      } else if (type === 'telegram') {
+        icon = '✈️';
+        url = /^https?:\/\//i.test(value)
+          ? value
+          : 'https://t.me/' + value.replace(/^@/, '');
+      }
+
+      if (!/^https?:\/\//i.test(url)) {
+        return `
+          <div class="card support-channel">
+            <h3>${icon} ${escapeHtml(channel.title)}</h3>
+            <p>${escapeHtml(channel.description || value)}</p>
+          </div>`;
+      }
+
+      return `
+        <div class="card support-channel">
+          <h3>${icon} ${escapeHtml(channel.title)}</h3>
+          <p>${escapeHtml(channel.description || '')}</p>
+          <a class="btn btn-secondary" href="${escapeHtml(url)}"
+             target="_blank" rel="noopener noreferrer">Contact Support</a>
+        </div>`;
+    }).join('');
+  } catch (error) {
+    box.innerHTML = '<p class="muted">Unable to load support contacts. Please try again later.</p>';
+    showToast(error.message, 'error');
+  }
+}
+
+async function createTicket(event) {
+  event.preventDefault();
+
+  const subject = document.getElementById('ticketSubject').value.trim();
+  const message = document.getElementById('ticketMessage').value.trim();
+  const button = document.getElementById('ticketBtn');
+
+  if (!subject || !message) {
+    return showToast('Subject and message are required', 'warning');
+  }
+
+  button.disabled = true;
+  button.textContent = 'Sending...';
+
+  try {
+    const response = await apiRequest('/api/user/support', {
+      method: 'POST',
+      body: JSON.stringify({ subject, message })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Ticket creation failed');
+    }
+
+    document.getElementById('supportForm').reset();
+    showToast('Support ticket created successfully', 'success');
+    await loadTickets();
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Send Ticket';
+  }
+}
+
+async function loadTickets() {
+  const select = document.getElementById('ticketSelect');
+
+  try {
+    const response = await apiRequest('/api/user/support');
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Could not load tickets');
+    }
+
+    const tickets = result.tickets || [];
+
+    select.innerHTML = tickets.map(ticket => `
+      <option value="${escapeHtml(ticket.id)}">
+        ${escapeHtml(ticket.subject)} · ${escapeHtml(ticket.status)}
+      </option>
+    `).join('') || '<option value="">No tickets</option>';
+
+    if (tickets.length) {
+      await loadThread();
+    } else {
+      document.getElementById('ticketThread').innerHTML =
+        '<p class="muted">You have not created any support tickets yet.</p>';
+    }
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function loadThread() {
+  const id = document.getElementById('ticketSelect').value;
+  const box = document.getElementById('ticketThread');
+
+  if (!id) {
+    box.innerHTML = '<p class="muted">Select a ticket to view replies.</p>';
+    return;
+  }
+
+  try {
+    const response = await apiRequest(
+      '/api/user/support?ticket_id=' + encodeURIComponent(id)
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Could not load conversation');
+    }
+
+    box.innerHTML = (result.messages || []).map(message => `
+      <div class="chat-message ${message.is_admin ? 'admin' : 'user'}">
+        <b>${message.is_admin ? 'PrimeTrade Support' : 'You'}</b>
+        <p>${escapeHtml(message.message)}</p>
+        <small>${message.created_at
+          ? new Date(message.created_at).toLocaleString()
+          : ''}</small>
+      </div>
+    `).join('') || '<p class="muted">No replies yet.</p>';
+
+    box.scrollTop = box.scrollHeight;
+
+    const ticket = result.ticket;
+    const replyForm = document.getElementById('ticketReplyForm');
+    const replyField = document.getElementById('ticketReply');
+
+    const closed = ticket && ticket.status === 'closed';
+
+    replyField.disabled = !!closed;
+    replyForm.querySelector('button[type="submit"]').disabled = !!closed;
+
+    if (closed) {
+      replyField.placeholder = 'This ticket is closed.';
+    } else {
+      replyField.placeholder = 'Write your reply...';
+    }
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function replyTicket(event) {
+  event.preventDefault();
+
+  const id = document.getElementById('ticketSelect').value;
+  const field = document.getElementById('ticketReply');
+  const message = field.value.trim();
+
+  if (!id) return showToast('Select a ticket first', 'warning');
+  if (!message) return showToast('Enter your message', 'warning');
+
+  try {
+    const response = await apiRequest('/api/user/support', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'reply',
+        ticket_id: id,
+        message
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Reply failed');
+    }
+
+    field.value = '';
+    showToast('Reply sent successfully', 'success');
+    await loadThread();
+    await loadTickets();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
