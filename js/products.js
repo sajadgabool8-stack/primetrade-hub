@@ -20,8 +20,8 @@ async function loadProducts() {
         <img src="${escapeHtml(safeImageUrl(p.image_url))}" alt="${escapeHtml(p.name)}" class="product-image" />
         <div class="product-body">
           <h3 class="product-title">${escapeHtml(p.name)}</h3>
-          <div class="product-meta">Duration: ${Math.ceil((p.duration_minutes || 0) / 60)} Hours | Profit: ${p.profit_percent}%</div>
-          <div class="product-price">Rs ${p.price}</div><p class="notice">Projected figures are illustrative only and are not guaranteed earnings.</p>
+          <div class="product-meta"><span class="duration-chip">◷ ${Math.ceil((p.duration_minutes || 0) / 60)} Hours</span><span class="profit-chip">↗ ${Number(p.profit_percent||0)}% Profit</span></div>
+          <div class="product-price">Rs ${Number(p.price||0).toLocaleString()}</div>
           <button class="btn btn-block" onclick="buyProduct(${p.id})">Buy Now</button>
         </div>
       </div>

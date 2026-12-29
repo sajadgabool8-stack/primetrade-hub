@@ -22,9 +22,10 @@ module.exports = async (req, res) => {
       if (amount < Number(settings?.min_withdrawal || 0)) return sendJson(res, 400, { error: `Minimum withdrawal is Rs ${Number(settings.min_withdrawal)}` });
       const paymentMethod = String(body.payment_method || body.withdraw_method || '').trim();
       const accountDetails = String(body.account_details || body.account_number || '').trim();
-      if (!paymentMethod || !accountDetails) return sendJson(res, 400, { error: 'Payment method and account details are required' });
+      const accountHolderName = String(body.account_holder_name || '').trim();
+      if (!paymentMethod || !accountDetails || !accountHolderName) return sendJson(res, 400, { error: 'Payment method, account holder name and account details are required' });
       const { data, error } = await supabaseAdmin.rpc('pt_create_withdrawal', {
-        p_user_id: auth.user.id, p_amount: amount, p_payment_method: paymentMethod, p_account_details: accountDetails
+        p_user_id: auth.user.id, p_amount: amount, p_payment_method: paymentMethod, p_account_details: JSON.stringify({ account_holder_name: accountHolderName, account_details: accountDetails })
       });
       if (error) {
         if (error.message?.includes('Insufficient balance')) return sendJson(res, 400, { error: 'Insufficient available balance' });

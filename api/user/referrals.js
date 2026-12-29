@@ -1,6 +1,6 @@
 const { supabase, supabaseAdmin } = require('../../lib/supabase');
 const { requireUser } = require('../../lib/auth');
-const { sendJson, handleError } = require('../../lib/helpers');
+const { sendJson, handleError, generateUniqueReferralCode } = require('../../lib/helpers');
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -35,17 +35,18 @@ module.exports = async (req, res) => {
       client
         .from('referral_bonuses')
         .select('*')
-        .eq('user_id', userId)
         .order('created_at', { ascending: false }),
       client.from('referral_settings').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle()
     ]);
 
     if (profileRes.error) throw profileRes.error;
+    if (!profileRes.data.referral_code) { const code = await generateUniqueReferralCode(); const { data: updated, error: updateError } = await client.from('profiles').update({ referral_code: code, updated_at: new Date().toISOString() }).eq('id', userId).select('referral_code,referred_by').single(); if (updateError) throw updateError; profileRes.data = updated; }
     if (referralsRes.error) throw referralsRes.error;
     if (bonusesRes.error) throw bonusesRes.error; if (rulesRes.error) throw rulesRes.error;
 
     const referrals = referralsRes.data || [];
-    const bonuses = bonusesRes.data || [];
+    const referralIds = referrals.map(r => r.id);
+    const bonuses = (bonusesRes.data || []).filter(b => referralIds.includes(b.referral_id) || b.user_id === userId);
     const ids = referrals.map(r => r.referred_id);
     let deposits = [], orders = [];
     if (ids.length) {

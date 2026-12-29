@@ -11,8 +11,5 @@
   },
   "devDependencies": {
     "vercel": "^69.0.0"
-  },
-  "engines": {
-    "node": ">=20"
   }
 }

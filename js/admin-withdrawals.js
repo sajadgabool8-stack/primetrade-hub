@@ -25,7 +25,7 @@ async function loadWithdrawals() {
           <td>Rs ${Number(w.tax_amount||0).toFixed(2)} (${Number(w.tax_percent||0)}%)</td>
           <td>Rs ${Number(w.net_amount??w.amount??0).toFixed(2)}</td>
           <td>${escapeHtml(w.payment_method || '-') }</td>
-          <td>${escapeHtml(w.account_details || '-') }</td>
+          <td><b>${escapeHtml(w.account_holder_name||'—')}</b><br>${escapeHtml(w.account_details_display||w.account_details||'-')}</td>
           <td><span class="badge ${badgeClass}">${escapeHtml(w.status)}</span></td>
           <td>
             ${w.status === 'pending' ? `

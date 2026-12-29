@@ -8,7 +8,7 @@ module.exports = async (req, res) => {
     const auth = await requireUser(req);
     if (auth.error) return sendJson(res, auth.status, { error: auth.error });
     const { data, error } = await supabaseAdmin.from('payment_accounts')
-      .select('id,method,account_title,account_number,mobile_number,bank_name,network,usdt_address,instructions,daily_limit,used_today,available_from,available_until,limit_date')
+      .select('id,method,account_title,account_number,mobile_number,bank_name,iban,qr_code,bonus_percent,network,usdt_address,instructions,daily_limit,used_today,available_from,available_until,limit_date')
       .eq('is_active', true).order('created_at', { ascending: false });
     if (error) throw error;
     const now = new Date(); const parts = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Karachi',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now); const time = `${parts.find(p=>p.type==='hour')?.value||'00'}:${parts.find(p=>p.type==='minute')?.value||'00'}`; const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);

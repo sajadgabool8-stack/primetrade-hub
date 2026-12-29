@@ -31,7 +31,7 @@ module.exports = async (req, res) => {
       client.from('deposits').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
       client.from('withdrawals').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
       client.from('referrals').select('*').eq('referrer_id', userId).order('created_at', { ascending: false }),
-      client.from('referral_bonuses').select('amount,status').eq('user_id',userId)
+      client.from('referral_bonuses').select('amount,status,referral_id').order('created_at', { ascending: false })
     ]);
 
     if (profileRes.error) throw profileRes.error;
@@ -40,6 +40,8 @@ module.exports = async (req, res) => {
     if (withdrawalsRes.error) throw withdrawalsRes.error;
     if (referralsRes.error) throw referralsRes.error;
     if (bonusesRes.error) throw bonusesRes.error;
+    const referralIds = (referralsRes.data || []).map(r => r.id);
+    const userBonuses = (bonusesRes.data || []).filter(b => referralIds.includes(b.referral_id));
 
     const orders = ordersRes.data || [];
     const deposits = depositsRes.data || [];
@@ -47,7 +49,7 @@ module.exports = async (req, res) => {
 
     const totalOrders = orders.length;
     const totalProfit = orders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.profit_amount||0),0);
-    const referralEarnings = (bonusesRes.data||[]).filter(b=>b.status==='paid').reduce((sum,b)=>sum+Number(b.amount||0),0);
+    const referralEarnings = userBonuses.filter(b=>b.status==='paid').reduce((sum,b)=>sum+Number(b.amount||0),0);
     const completedOrders = orders.filter(o => o.status === 'completed').length;
     const pendingOrders = orders.filter(o => o.status === 'pending' || o.status === 'active').length;
     const totalDeposits = deposits

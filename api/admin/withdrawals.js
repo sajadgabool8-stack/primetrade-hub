@@ -9,7 +9,8 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const { data, error } = await supabaseAdmin.from('withdrawals').select('*, profiles(email, full_name)').order('created_at', { ascending: false });
       if (error) throw error;
-      return sendJson(res, 200, { success: true, withdrawals: data || [] });
+      const withdrawals = (data || []).map(w => { let details = w.account_details; try { const parsed = JSON.parse(details || '{}'); if (parsed && typeof parsed === 'object') details = { ...parsed, account_holder_name: w.account_holder_name || parsed.account_holder_name || '' }; } catch (_) { details = { account_details: details || '', account_holder_name: w.account_holder_name || '' }; } return { ...w, account_details_display: details.account_details || w.account_details || '', account_holder_name: details.account_holder_name || w.account_holder_name || '' }; });
+      return sendJson(res, 200, { success: true, withdrawals });
     }
     if (req.method === 'POST') {
       const body = await parseJsonBody(req);

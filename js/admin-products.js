@@ -23,13 +23,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const res = await adminRequest('/api/admin/products', {
         method: 'POST',
-        body: JSON.stringify({ name, price, profit_percent: profit, duration_minutes: duration * 60, image_url, description })
+        body: JSON.stringify({ id: document.getElementById('addProductForm').dataset.editId || undefined, name, price, profit_percent: profit, duration_minutes: duration * 60, image_url, description })
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to add product');
-      msg.textContent = '✅ Product added successfully!';
+      msg.textContent = document.getElementById('addProductForm').dataset.editId ? 'Product updated successfully.' : 'Product added successfully!';
       msg.classList.add('alert-success');
-      e.target.reset();
+      e.target.reset(); delete e.target.dataset.editId; document.getElementById('addProductBtn').textContent='Save package';
       await loadAdminProducts();
     } catch (err) {
       msg.textContent = '❌ ' + err.message;
@@ -56,7 +56,7 @@ async function loadAdminProducts() {
         <td>Rs ${p.price || 0}</td>
         <td>${p.profit_percent || 0}%</td>
         <td>${Math.ceil((p.duration_minutes || 0) / 60) || 0}h</td>
-        <td><button class="btn btn-danger" onclick="deleteProduct(${p.id})">Delete</button></td>
+        <td><button class="btn btn-secondary" onclick="editProduct(${p.id})">Edit</button> <button class="btn btn-danger" onclick="deleteProduct(${p.id})">Deactivate</button></td>
       </tr>
     `).join('');
   } catch (err) {
@@ -79,3 +79,4 @@ async function deleteProduct(id) {
     showToast(e.message,'error');
   }
 }
+async function editProduct(id){try{const r=await adminRequest('/api/admin/products');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load products');const p=(d.products||[]).find(x=>Number(x.id)===Number(id));if(!p)throw new Error('Product not found');const f=document.getElementById('addProductForm');f.dataset.editId=p.id;document.getElementById('pName').value=p.name||'';document.getElementById('pPrice').value=p.price||'';document.getElementById('pProfit').value=p.profit_percent||0;document.getElementById('pDuration').value=Math.max(1,Math.ceil(Number(p.duration_minutes||60)/60));document.getElementById('pImage').value=p.image_url||'';document.getElementById('pDesc').value=p.description||'';document.getElementById('addProductBtn').textContent='Update Product';f.scrollIntoView({behavior:'smooth'});}catch(e){showToast(e.message,'error');}}

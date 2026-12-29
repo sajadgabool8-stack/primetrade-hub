@@ -25,39 +25,22 @@ module.exports = async (req, res) => {
 
       if (ticket_id) {
         const [ticketRes, messagesRes] = await Promise.all([
-          client
-            .from('support_tickets')
-            .select('*, profiles(email, full_name)')
-            .eq('id', ticket_id)
-            .single(),
-          client
-            .from('support_messages')
-            .select('*')
-            .eq('ticket_id', ticket_id)
-            .order('created_at', { ascending: true })
+          client.from('support_tickets').select('*').eq('id', ticket_id).single(),
+          client.from('support_messages').select('*').eq('ticket_id', ticket_id).order('created_at', { ascending: true })
         ]);
-
         if (ticketRes.error) throw ticketRes.error;
         if (messagesRes.error) throw messagesRes.error;
-
-        return sendJson(res, 200, {
-          success: true,
-          ticket: ticketRes.data,
-          messages: messagesRes.data
-        });
+        const { data: profile } = await client.from('profiles').select('email,full_name').eq('id', ticketRes.data.user_id).maybeSingle();
+        return sendJson(res, 200, { success: true, ticket: { ...ticketRes.data, profiles: profile || null }, messages: messagesRes.data || [] });
       }
 
-      const { data, error } = await client
-        .from('support_tickets')
-        .select('*, profiles(email, full_name)')
-        .order('created_at', { ascending: false });
-
+      const { data, error } = await client.from('support_tickets').select('*').order('created_at', { ascending: false });
       if (error) throw error;
-
-      return sendJson(res, 200, {
-        success: true,
-        tickets: data
-      });
+      const userIds = [...new Set((data || []).map(t => t.user_id).filter(Boolean))];
+      const { data: profiles, error: profileError } = userIds.length ? await client.from('profiles').select('id,email,full_name').in('id', userIds) : { data: [], error: null };
+      if (profileError) throw profileError;
+      const byId = new Map((profiles || []).map(p => [p.id, p]));
+      return sendJson(res, 200, { success: true, tickets: (data || []).map(t => ({ ...t, profiles: byId.get(t.user_id) || null })) });
     }
 
     if (req.method === 'POST') {
