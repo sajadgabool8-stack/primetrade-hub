@@ -67,6 +67,7 @@ module.exports = async (req, res) => {
         if (!body.id) {
           return sendJson(res, 400, { error: 'Ticket id required' });
         }
+        if (body.status && !['pending','answered','closed'].includes(body.status)) return sendJson(res,400,{error:'Invalid ticket status'});
 
         const { data, error } = await client
           .from('support_tickets')
@@ -80,6 +81,7 @@ module.exports = async (req, res) => {
           .single();
 
         if (error) throw error;
+        await supabaseAdmin.from('admin_audit_logs').insert({admin_id:auth.user.id,user_id:data.user_id,action:'support_ticket_update',details:{ticket_id:data.id,status:data.status}});
         return sendJson(res, 200, { success: true, ticket: data });
       }
 
@@ -102,6 +104,7 @@ module.exports = async (req, res) => {
           .single();
 
         if (messageError) throw messageError;
+        await supabaseAdmin.from('admin_audit_logs').insert({admin_id:auth.user.id,action:'support_reply',details:{ticket_id:body.ticket_id,message_id:message.id}});
 
         await client
           .from('support_tickets')

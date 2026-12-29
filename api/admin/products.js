@@ -17,6 +17,7 @@ module.exports = async (req, res) => {
         if (!body.id) return sendJson(res, 400, { error: 'Product id required' });
         const { data, error } = await supabaseAdmin.from('products').update({ is_active: false, updated_at: new Date().toISOString() }).eq('id', body.id).select('*').single();
         if (error) throw error;
+        await supabaseAdmin.from('admin_audit_logs').insert({ admin_id: auth.user.id, action: 'product_deactivate', details: { product_id: data.id } });
         return sendJson(res, 200, { success: true, product: data });
       }
       const price = validPositiveAmount(body.price);
@@ -28,6 +29,7 @@ module.exports = async (req, res) => {
       if (body.id) result = await supabaseAdmin.from('products').update(payload).eq('id', body.id).select('*').single();
       else result = await supabaseAdmin.from('products').insert(payload).select('*').single();
       if (result.error) throw result.error;
+      await supabaseAdmin.from('admin_audit_logs').insert({ admin_id: auth.user.id, action: body.id ? 'product_update' : 'product_create', details: { product_id: result.data.id, name: result.data.name } });
       return sendJson(res, body.id ? 200 : 201, { success: true, product: result.data });
     }
     return sendJson(res, 405, { error: 'Method not allowed' });

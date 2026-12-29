@@ -11,7 +11,7 @@ async function loadWithdrawals() {
     const res = await adminRequest('/api/admin/withdrawals');
     const data = await res.json();
     if (!data.success || !data.withdrawals || data.withdrawals.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" class="loading">No withdraw requests found</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="loading">No withdraw requests found</td></tr>';
       return;
     }
     tbody.innerHTML = data.withdrawals.map(w => {
@@ -22,6 +22,8 @@ async function loadWithdrawals() {
         <tr>
           <td>${escapeHtml(w.profiles?.email || '-') }</td>
           <td>Rs ${w.amount || 0}</td>
+          <td>Rs ${Number(w.tax_amount||0).toFixed(2)} (${Number(w.tax_percent||0)}%)</td>
+          <td>Rs ${Number(w.net_amount??w.amount??0).toFixed(2)}</td>
           <td>${escapeHtml(w.payment_method || '-') }</td>
           <td>${escapeHtml(w.account_details || '-') }</td>
           <td><span class="badge ${badgeClass}">${escapeHtml(w.status)}</span></td>
@@ -36,7 +38,7 @@ async function loadWithdrawals() {
     }).join('');
   } catch (err) {
     console.error(err);
-    tbody.innerHTML = '<tr><td colspan="6" class="loading">Failed to load withdrawals</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="loading">Failed to load withdrawals</td></tr>';
   }
 }
 
@@ -49,9 +51,9 @@ async function approveWithdraw(id) {
     });
     const data = await res.json();
     if (!data.success) throw new Error(data.error);
-    await loadWithdrawals();
+    showToast('Withdrawal marked paid','success'); await loadWithdrawals();
   } catch (e) {
-    alert('❌ ' + e.message);
+    showToast(e.message,'error');
   }
 }
 
@@ -64,8 +66,8 @@ async function rejectWithdraw(id) {
     });
     const data = await res.json();
     if (!data.success) throw new Error(data.error);
-    await loadWithdrawals();
+    showToast('Withdrawal rejected and balance released','success'); await loadWithdrawals();
   } catch (e) {
-    alert('❌ ' + e.message);
+    showToast(e.message,'error');
   }
 }

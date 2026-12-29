@@ -21,14 +21,12 @@ module.exports = async (req, res) => {
       if (settingsError) throw settingsError;
       if (settings?.is_deposit_enabled === false) return sendJson(res, 403, { error: 'Deposits are currently disabled' });
       if (amount < Number(settings?.min_deposit || 0)) return sendJson(res, 400, { error: `Minimum deposit is Rs ${Number(settings.min_deposit)}` });
+      if (!body.screenshot_url || !String(body.screenshot_url).startsWith(`${auth.user.id}/`)) return sendJson(res, 400, { error: 'Upload your payment screenshot before submitting' });
+      if (!String(body.transaction_id || '').trim()) return sendJson(res, 400, { error: 'Transaction ID is required' });
       const accountId = Number(body.payment_account_id);
       if (!Number.isInteger(accountId) || accountId <= 0) return sendJson(res, 400, { error: 'Select a valid payment account' });
-      const { data: paymentAccount, error: accountError } = await supabaseAdmin.from('payment_accounts').select('id,method').eq('id', accountId).eq('is_active', true).single();
-      if (accountError || !paymentAccount) return sendJson(res, 400, { error: 'Selected payment account is unavailable' });
-      const insert = { user_id: auth.user.id, amount, payment_account_id: accountId, transaction_id: String(body.transaction_id || '').trim() || null, screenshot_url: body.screenshot_url || null, status: 'pending' };
-      insert.payment_method = String(paymentAccount.method || body.payment_method || '').trim() || null;
-      const { data, error } = await supabaseAdmin.from('deposits').insert(insert).select('*').single();
-      if (error) throw error;
+      const { data, error } = await supabaseAdmin.rpc('pt_create_deposit', { p_user_id: auth.user.id, p_account_id: accountId, p_amount: amount, p_transaction_id: String(body.transaction_id || '').trim(), p_screenshot_url: body.screenshot_url || null });
+      if (error) { if (/Invalid payment method|unavailable|daily limit/i.test(error.message || '')) return sendJson(res, 400, { error: error.message }); throw error; }
       return sendJson(res, 201, { success: true, deposit: data, message: 'Deposit request submitted for manual review.' });
     }
     return sendJson(res, 405, { error: 'Method not allowed' });

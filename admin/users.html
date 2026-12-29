@@ -10,17 +10,17 @@
 
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-logo">PrimeTrade Admin</div>
-      <a href="index.html" class="nav-link">Dashboard</a>
-      <a href="users.html" class="nav-link active">Users</a>
-      <a href="products.html" class="nav-link">Products</a>
-      <a href="orders.html" class="nav-link">Orders</a>
-      <a href="deposits.html" class="nav-link">Deposits</a>
-      <a href="withdrawals.html" class="nav-link">Withdrawals</a>
-      <a href="payment.html" class="nav-link">Payment</a>
-      <a href="referrals.html" class="nav-link">Referrals</a>
-      <a href="support.html" class="nav-link">Support</a>
-      <a href="settings.html" class="nav-link">Settings</a>
+      <div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade <small>ADMIN</small></span></div>
+      <a href="index.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▦</span><span>Dashboard</span></a>
+      <a href="users.html" class="nav-link active"><span class="nav-icon" aria-hidden="true">♙</span><span>Users</span></a>
+      <a href="products.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a>
+      <a href="orders.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⇄</span><span>Orders</span></a>
+      <a href="deposits.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposits</span></a>
+      <a href="withdrawals.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdrawals</span></a>
+      <a href="payment.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▣</span><span>Payment</span></a>
+      <a href="referrals.html" class="nav-link"><span class="nav-icon" aria-hidden="true">♧</span><span>Referrals</span></a>
+      <a href="support.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a>
+      <a href="settings.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⚙</span><span>Settings</span></a><a class="nav-link" href="messages.html"><span class="nav-icon">✉</span><span>Messages</span></a>
     </aside>
 
     <main class="main">
@@ -47,19 +47,49 @@
                   <th>Balance</th>
                   <th>Role</th>
                   <th>Joined</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="userTableBody">
-                <tr><td colspan="5" class="loading">Loading...</td></tr>
+                <tr><td colspan="6" class="loading">Loading...</td></tr>
               </tbody>
             </table>
           </div>
         </div>
+
+        <section class="card" id="userDetailPanel" hidden>
+          <div class="card-header"><div><p class="eyebrow">USER CONTROL CENTER</p><h2 class="card-title" id="detailTitle">User details</h2></div><button class="btn btn-secondary" id="closeUserDetail" type="button">Close</button></div>
+          <div class="stats-grid" id="userTotals"></div>
+          <div class="user-contact-actions"><button class="btn btn-secondary btn-sm" type="button" id="copyUserEmail">Copy email</button><button class="btn btn-secondary btn-sm" type="button" id="copyUserWhatsapp">Copy WhatsApp</button><a class="btn btn-secondary btn-sm" id="contactUserWhatsapp" href="#" target="_blank" rel="noopener">Open WhatsApp</a></div>
+          <form id="userAdminForm" class="admin-user-form">
+            <input type="hidden" id="detailUserId">
+            <div class="form-grid">
+              <div class="form-group"><label>Full name</label><input id="adminFullName"></div>
+              <div class="form-group"><label>Email (login identity)</label><input id="adminEmailField" readonly></div>
+              <div class="form-group"><label>WhatsApp number</label><input id="adminWhatsapp"></div>
+              <div class="form-group"><label>Account status</label><select id="adminStatus"><option value="active">Active</option><option value="suspended">Suspended</option><option value="blocked">Blocked</option></select></div>
+              <div class="form-group"><label>Role</label><select id="adminRole"><option value="user">User</option><option value="admin">Admin</option></select></div>
+              <div class="form-group"><label>Referral % override (blank = global)</label><input id="adminReferralPercent" type="number" min="0" max="100" step="0.001"></div>
+              <div class="form-group"><label>Withdrawal tax % override (blank = global)</label><input id="adminTaxPercent" type="number" min="0" max="100" step="0.001"></div>
+              <div class="form-group"><label>Deposit bonus % override (blank = global)</label><input id="adminBonusPercent" type="number" min="0" max="100" step="0.001"></div>
+            </div>
+            <div class="form-group"><label>Admin note</label><textarea id="adminNote" rows="3"></textarea></div>
+            <button class="btn" type="submit">Save user settings</button>
+            <button class="btn btn-secondary" type="button" id="sendResetLink">Send password reset link</button>
+            <div id="adminUserMessage" class="alert" aria-live="polite"></div>
+          </form>
+          <div class="card-header" style="margin-top:24px"><h3 class="card-title">Balance adjustment</h3></div>
+          <div class="form-grid"><div class="form-group"><label>Amount (+ credit / − debit)</label><input id="balanceAdjustment" type="number" step="0.01"></div><div class="form-group"><label>Reason / note</label><input id="balanceNote"></div></div>
+          <button class="btn" type="button" id="applyBalanceAdjustment">Apply balance adjustment</button>
+          <div class="card-header" style="margin-top:24px"><h3 class="card-title">Send user message</h3></div><div class="form-group"><label>Subject</label><input id="userMessageSubject"></div><div class="form-group"><label>Message</label><textarea id="userMessageText" rows="3"></textarea></div><button class="btn btn-secondary" type="button" id="sendUserMessage">Send message</button>
+          <div class="card-header" style="margin-top:24px"><h3 class="card-title">Financial and activity history</h3></div>
+          <div id="userHistory" class="user-history"></div>
+        </section>
       </div>
     </main>
   </div>
 
-  <script src="../js/admin.js"></script>
+  <script src="../js/toast.js"></script><script src="../js/admin.js"></script>
 <script src="../js/admin-users.js"></script>
 </body>
 </html>

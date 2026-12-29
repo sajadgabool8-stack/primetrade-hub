@@ -34,6 +34,8 @@ module.exports = async (req, res) => {
 
     if (req.method === 'POST') {
       const body = await parseJsonBody(req);
+      for (const key of ['withdrawal_tax_percent','default_deposit_bonus_percent']) { const v=Number(body[key]??0); if(!Number.isFinite(v)||v<0||v>100) return sendJson(res,400,{error:`${key} must be between 0 and 100`}); }
+      for (const key of ['min_deposit','min_withdrawal']) { const v=Number(body[key]??0); if(!Number.isFinite(v)||v<0) return sendJson(res,400,{error:`${key} must be zero or more`}); }
 
       const existing = await client
         .from('settings')
@@ -96,6 +98,7 @@ module.exports = async (req, res) => {
       }
 
       if (error) throw error;
+      await supabaseAdmin.from('admin_audit_logs').insert({ admin_id: auth.user.id, action: 'global_settings_update', details: body });
 
       return sendJson(res, 200, {
         success: true,

@@ -10,17 +10,17 @@
 
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-logo">PrimeTrade Admin</div>
-      <a href="index.html" class="nav-link">Dashboard</a>
-      <a href="users.html" class="nav-link">Users</a>
-      <a href="products.html" class="nav-link">Products</a>
-      <a href="orders.html" class="nav-link">Orders</a>
-      <a href="deposits.html" class="nav-link">Deposits</a>
-      <a href="withdrawals.html" class="nav-link">Withdrawals</a>
-      <a href="payment.html" class="nav-link">Payment</a>
-      <a href="referrals.html" class="nav-link active">Referrals</a>
-      <a href="support.html" class="nav-link">Support</a>
-      <a href="settings.html" class="nav-link">Settings</a>
+      <div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade <small>ADMIN</small></span></div>
+      <a href="index.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▦</span><span>Dashboard</span></a>
+      <a href="users.html" class="nav-link"><span class="nav-icon" aria-hidden="true">♙</span><span>Users</span></a>
+      <a href="products.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a>
+      <a href="orders.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⇄</span><span>Orders</span></a>
+      <a href="deposits.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposits</span></a>
+      <a href="withdrawals.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdrawals</span></a>
+      <a href="payment.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▣</span><span>Payment</span></a>
+      <a href="referrals.html" class="nav-link active"><span class="nav-icon" aria-hidden="true">♧</span><span>Referrals</span></a>
+      <a href="support.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a>
+      <a href="settings.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⚙</span><span>Settings</span></a><a class="nav-link" href="messages.html"><span class="nav-icon">✉</span><span>Messages</span></a>
     </aside>
 
     <main class="main">
@@ -34,6 +34,9 @@
       </header>
 
       <div class="content">
+        <section class="card"><div class="card-header"><h2 class="card-title">Referral Rules & Tier Settings</h2></div><form id="referralSettingsForm"><div class="form-grid"><div class="form-group"><label>Default referral percentage</label><input id="defaultReferralPercent" type="number" min="0" max="100" step="0.001"></div><div class="form-group"><label>Tier 1 minimum referrals</label><input id="min1" type="number" min="0"></div><div class="form-group"><label>Tier 1 percentage</label><input id="pct1" type="number" min="0" max="100" step="0.001"></div><div class="form-group"><label>Tier 2 minimum referrals</label><input id="min2" type="number" min="0"></div><div class="form-group"><label>Tier 2 percentage</label><input id="pct2" type="number" min="0" max="100" step="0.001"></div><div class="form-group"><label>Tier 3 minimum referrals</label><input id="min3" type="number" min="0"></div><div class="form-group"><label>Tier 3 percentage</label><input id="pct3" type="number" min="0" max="100" step="0.001"></div><div class="form-group"><label>Deposit bonus percentage</label><input id="refBonus" type="number" min="0" max="100" step="0.001"></div><div class="form-group"><label>Required completed orders</label><input id="requiredOrders" type="number" min="0"></div><div class="form-group"><label>Minimum qualifying deposit</label><input id="minRefDeposit" type="number" min="0" step="0.01"></div></div><label><input id="referralActive" type="checkbox"> Referral programme active</label><p><button class="btn" type="submit">Save referral rules</button></p></form></section>
+        <section class="card"><div class="card-header"><h2 class="card-title">Referral Bonus Records</h2></div><div class="table-wrap"><table><thead><tr><th>Referrer</th><th>Amount</th><th>Status</th><th>Created</th><th>Action</th></tr></thead><tbody id="bonusTableBody"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">Referral List</div>
@@ -44,11 +47,11 @@
                 <tr>
                   <th>Referrer</th>
                   <th>Referred User</th>
-                  <th>Joined Date</th>
+                  <th>Joined Date</th><th>Bonus %</th><th>Bonus amount</th><th>Status</th>
                 </tr>
               </thead>
               <tbody id="referralTableBody">
-                <tr><td colspan="3" class="loading">Loading...</td></tr>
+                <tr><td colspan="6" class="loading">Loading...</td></tr>
               </tbody>
             </table>
           </div>
@@ -57,7 +60,7 @@
     </main>
   </div>
 
-  <script src="../js/admin.js"></script>
+  <script src="../js/toast.js"></script><script src="../js/admin.js"></script>
 <script src="../js/admin-referrals.js"></script>
 </body>
 </html>

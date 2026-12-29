@@ -1,28 +1,6 @@
-document.addEventListener('DOMContentLoaded', async () => {
-  if (!requireAdmin()) return;
-  document.getElementById('adminEmail').textContent = getUser().email || 'Admin';
-  document.getElementById('logoutBtn').addEventListener('click', logout);
-  await loadAdminReferrals();
-});
+document.addEventListener('DOMContentLoaded',async()=>{if(!requireAdmin())return;document.getElementById('adminEmail').textContent=getUser().email||'Admin';document.getElementById('logoutBtn').addEventListener('click',logout);document.getElementById('referralSettingsForm').addEventListener('submit',saveReferralSettings);await loadAdminReferrals();});
+async function loadAdminReferrals(){const tbody=document.getElementById('referralTableBody');try{const r=await adminRequest('/api/admin/referrals');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Load failed');const s=d.settings||{};[['defaultReferralPercent',s.default_referral_percent],['min1',s.min_referrals_tier1],['pct1',s.percent_tier1],['min2',s.min_referrals_tier2],['pct2',s.percent_tier2],['min3',s.min_referrals_tier3],['pct3',s.percent_tier3],['refBonus',s.bonus_percent_on_deposit],['requiredOrders',s.required_completed_orders],['minRefDeposit',s.min_deposit_amount]].forEach(([id,v])=>document.getElementById(id).value=v??0);document.getElementById('referralActive').checked=s.is_active!==false;if(!d.referrals?.length)tbody.innerHTML='<tr><td colspan="6" class="loading">No referrals found</td></tr>';else tbody.innerHTML=d.referrals.map(x=>`<tr><td>${escapeHtml(x.referrer?.email||'-')}</td><td>${escapeHtml(x.referred?.email||'-')}</td><td>${new Date(x.created_at).toLocaleString()}</td><td>${Number(x.bonus_percent||0)}%</td><td>Rs ${Number(x.bonus_amount||0).toFixed(2)}</td><td>${escapeHtml(x.status||'-')}</td></tr>`).join('');const b=document.getElementById('bonusTableBody');b.innerHTML=(d.bonuses||[]).map(x=>`<tr><td>${escapeHtml(x.referrer?.email||'-')}</td><td>Rs ${Number(x.amount||0).toFixed(2)}</td><td>${escapeHtml(x.status)}</td><td>${new Date(x.created_at).toLocaleString()}</td><td>${x.status==='pending'?`<button class="btn btn-secondary btn-sm" onclick="editBonus(${x.id},${Number(x.amount||0)})">Edit amount</button><button class="btn btn-sm" onclick="reviewBonus(${x.id},'paid')">Approve & pay</button><button class="btn btn-danger btn-sm" onclick="reviewBonus(${x.id},'rejected')">Reject</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="5">No bonus records</td></tr>';}catch(e){tbody.innerHTML=`<tr><td colspan="6">${escapeHtml(e.message)}</td></tr>`;}}
+async function saveReferralSettings(e){e.preventDefault();const val=id=>document.getElementById(id).value;const b={action:'update_settings',default_referral_percent:+val('defaultReferralPercent'),min_referrals_tier1:+val('min1'),percent_tier1:+val('pct1'),min_referrals_tier2:+val('min2'),percent_tier2:+val('pct2'),min_referrals_tier3:+val('min3'),percent_tier3:+val('pct3'),bonus_percent_on_deposit:+val('refBonus'),required_completed_orders:+val('requiredOrders'),min_deposit_amount:+val('minRefDeposit'),is_active:document.getElementById('referralActive').checked};try{const r=await adminRequest('/api/admin/referrals',{method:'POST',body:JSON.stringify(b)});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Save failed');showToast('Referral rules saved','success');}catch(x){showToast(x.message,'error');}}
+async function reviewBonus(id,status){try{const r=await adminRequest('/api/admin/referrals',{method:'POST',body:JSON.stringify({action:'update_bonus',id,status,admin_note:status==='paid'?'Approved by admin':'Rejected by admin'})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Action failed');showToast(status==='paid'?'Bonus approved and paid':'Bonus rejected','success');await loadAdminReferrals();}catch(e){showToast(e.message,'error');}}
 
-async function loadAdminReferrals() {
-  const tbody = document.getElementById('referralTableBody');
-  try {
-    const res = await adminRequest('/api/admin/referrals');
-    const data = await res.json();
-    if (!data.success || !data.referrals || data.referrals.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="3" class="loading">No referrals found</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data.referrals.map(r => `
-      <tr>
-        <td>${escapeHtml(r.referrer?.email || '-') }</td>
-        <td>${escapeHtml(r.referred?.email || '-') }</td>
-        <td>${r.created_at ? new Date(r.created_at).toLocaleString() : '-'}</td>
-      </tr>
-    `).join('');
-  } catch (err) {
-    console.error(err);
-    tbody.innerHTML = '<tr><td colspan="3" class="loading">Failed to load referrals</td></tr>';
-  }
-}
+async function editBonus(id,current){const amount=prompt('Set referral bonus amount (Rs):',String(current));if(amount===null)return;try{const r=await adminRequest('/api/admin/referrals',{method:'POST',body:JSON.stringify({action:'update_bonus',id,amount:Number(amount),admin_note:'Bonus amount adjusted by admin'})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not update bonus');showToast('Bonus amount updated','success');await loadAdminReferrals();}catch(e){showToast(e.message,'error');}}

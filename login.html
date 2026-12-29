@@ -9,7 +9,7 @@
 <body class="auth-page">
 
   <div class="auth-box">
-    <div class="auth-logo">PrimeTrade</div>
+    <div class="brand-mark">PT</div><div class="auth-logo">PrimeTrade</div>
     <div class="auth-subtitle">Welcome back, please login</div>
 
     <form id="loginForm">
@@ -24,6 +24,7 @@
       </div>
 
       <button type="submit" class="btn btn-block" id="loginBtn">Login</button>
+      <div class="auth-footer" style="margin-top:12px"><a href="/forgot-password.html">Forgot password?</a></div>
 
       <div class="alert" id="message"></div>
 
@@ -34,6 +35,7 @@
     </form>
   </div>
 
+  <script src="/js/toast.js"></script>
   <script>
     const form = document.getElementById('loginForm');
     const emailInput = document.getElementById('email');
@@ -100,7 +102,7 @@
         }
 
         saveAuth(data);
-        showMessage('Login successful', true);
+        showMessage('Login successful', true); if(window.showToast)showToast('Login successful','success');
 
         setTimeout(() => {
           redirectByRole(data.profile);
@@ -108,7 +110,7 @@
 
       } catch (error) {
         console.error('Login error:', error);
-        showMessage(error.message || 'Something went wrong');
+        showMessage(error.message || 'Something went wrong'); if(window.showToast)showToast(error.message || 'Something went wrong','error');
       } finally {
         loginBtn.disabled = false;
         loginBtn.textContent = 'Login';

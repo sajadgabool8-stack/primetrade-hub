@@ -72,13 +72,14 @@ module.exports = async (req, res) => {
 
         const { data: ticket, error: ticketError } = await client
           .from('support_tickets')
-          .select('id')
+          .select('id,status')
           .eq('id', body.ticket_id)
           .eq('user_id', auth.user.id)
           .single();
 
         if (ticketError) throw ticketError;
         if (!ticket) return sendJson(res, 404, { error: 'Ticket not found' });
+        if (ticket.status === 'closed') return sendJson(res, 409, { error: 'This ticket is closed. Create a new ticket to contact support.' });
 
         const { data, error } = await client
           .from('support_messages')

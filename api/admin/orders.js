@@ -18,6 +18,7 @@ module.exports = async (req, res) => {
         p_order_id: body.id, p_status: body.status, p_sold_at: body.sold_at || null
       });
       if (error) throw error;
+      await supabaseAdmin.from('admin_audit_logs').insert({ admin_id: auth.user.id, user_id: data.user_id, action: 'order_status_update', details: { order_id: data.id, status: body.status } });
       return sendJson(res, 200, { success: true, order: data });
     }
     return sendJson(res, 405, { error: 'Method not allowed' });

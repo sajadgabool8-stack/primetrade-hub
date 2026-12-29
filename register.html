@@ -9,7 +9,7 @@
 <body class="auth-page">
 
   <div class="auth-box">
-    <div class="auth-logo">PrimeTrade</div>
+    <div class="brand-mark">PT</div><div class="auth-logo">PrimeTrade</div>
     <div class="auth-subtitle">Create your account</div>
 
     <form id="registerForm">
@@ -44,7 +44,7 @@
     </form>
   </div>
 
-  <script>
+  <script src="/js/toast.js"></script><script>
     const form = document.getElementById('registerForm');
     const messageEl = document.getElementById('message');
     const registerBtn = document.getElementById('registerBtn');
@@ -106,7 +106,7 @@
 
       } catch (error) {
         console.error('Register error:', error);
-        showMessage(error.message || 'Something went wrong');
+        showMessage(error.message || 'Something went wrong'); if(window.showToast)showToast(error.message || 'Something went wrong','error');
       } finally {
         registerBtn.disabled = false;
         registerBtn.textContent = 'Register';

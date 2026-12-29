@@ -41,9 +41,9 @@ async function buyProduct(productId) {
     });
     const data = await res.json();
     if (!data.success) throw new Error(data.error || 'Purchase failed');
-    alert('Product purchased successfully!');
+    showToast('Product purchased successfully','success');
     window.location.href = '/orders.html';
   } catch (err) {
-    alert(err.message);
+    showToast(err.message,'error');
   }
 }

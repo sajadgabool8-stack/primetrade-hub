@@ -10,16 +10,16 @@
 
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-logo">PrimeTrade</div>
-      <a href="/dashboard.html" class="nav-link">Dashboard</a>
-      <a href="/products.html" class="nav-link">Products</a>
-      <a href="/orders.html" class="nav-link">My Orders</a>
-      <a href="/deposit.html" class="nav-link">Deposit</a>
-      <a href="/withdraw.html" class="nav-link active">Withdraw</a>
-      <a href="/referral.html" class="nav-link">Referral</a>
-      <a href="/profile.html" class="nav-link">Profile</a>
-      <a href="/messages.html" class="nav-link">Messages</a>
-      <a href="/support.html" class="nav-link">Support</a>
+      <div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade</span></div>
+      <a href="/dashboard.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▦</span><span>Dashboard</span></a>
+      <a href="/products.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a>
+      <a href="/orders.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⇄</span><span>My Orders</span></a>
+      <a href="/deposit.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposit</span></a>
+      <a href="/withdraw.html" class="nav-link active"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdraw</span></a>
+      <a href="/referral.html" class="nav-link"><span class="nav-icon" aria-hidden="true">♧</span><span>Referral</span></a>
+      <a href="/profile.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◎</span><span>Profile</span></a>
+      <a href="/messages.html" class="nav-link"><span class="nav-icon" aria-hidden="true">✉</span><span>Messages</span></a>
+      <a href="/support.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a>
     </aside>
 
     <main class="main">
@@ -58,16 +58,21 @@
               <label for="accountNumber">Account / Mobile Number</label>
               <input type="text" id="accountNumber" required />
             </div>
+            <div class="notice" id="withdrawTaxPreview">Withdrawal tax will be calculated from the current account settings.</div>
 
             <button type="submit" class="btn btn-block" id="withdrawBtn">Submit Withdraw Request</button>
             <div class="alert" id="message"></div>
           </form>
         </div>
+        <section class="card"><div class="card-header"><h2 class="card-title">Withdrawal History</h2></div><div class="table-wrap"><table><thead><tr><th>Requested</th><th>Tax</th><th>Net amount</th><th>Method</th><th>Status</th><th>Date</th></tr></thead><tbody id="withdrawHistory"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
       </div>
+      <section class="card instructions-card" data-instruction-key="withdrawal_instructions"><h3>Withdrawal Instructions</h3><ul><li>Enter the amount you want to withdraw and check the tax percentage, tax amount and net amount before submitting.</li><li>Use an account or wallet that belongs to you and carefully verify the destination details.</li><li>Only one withdrawal request may remain pending at a time. A pending amount is held until the request is approved or rejected.</li><li>If approved, the net amount is paid after the displayed tax. If rejected, the full held amount is returned and no tax is charged.</li></ul></section>
     </main>
   </div>
 
-  <script src="/js/auth.js"></script>
+  <script src="/js/toast.js"></script>
+  <script src="/js/auth.js"></script><script src="/js/notifications.js"></script>
 <script src="/js/withdraw.js"></script>
+<script src="/js/page-instructions.js"></script>
 </body>
 </html>

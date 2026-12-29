@@ -7,9 +7,10 @@ module.exports = async (req, res) => {
     const auth = await requireUser(req);
     if (auth.error) return sendJson(res, auth.status, { error: auth.error });
     if (req.method === 'GET') {
-      const { data, error } = await supabaseAdmin.from('withdrawals').select('*').eq('user_id', auth.user.id).order('created_at', { ascending: false });
-      if (error) throw error;
-      return sendJson(res, 200, { success: true, withdrawals: data || [] });
+      const [{ data, error }, { data: settings, error: settingsError }] = await Promise.all([supabaseAdmin.from('withdrawals').select('*').eq('user_id', auth.user.id).order('created_at', { ascending: false }), supabaseAdmin.from('settings').select('withdrawal_tax_percent,min_withdrawal,is_withdrawal_enabled').order('created_at', { ascending: false }).limit(1).maybeSingle()]);
+      if (error) throw error; if (settingsError) throw settingsError;
+      const taxPercent = Number(auth.profile.withdrawal_tax_percent_override ?? settings?.withdrawal_tax_percent ?? 0);
+      return sendJson(res, 200, { success: true, withdrawals: data || [], tax_percent: taxPercent, min_withdrawal:Number(settings?.min_withdrawal||0), is_withdrawal_enabled:settings?.is_withdrawal_enabled!==false });
     }
     if (req.method === 'POST') {
       const body = await parseJsonBody(req);

@@ -25,12 +25,13 @@ module.exports = async (req, res) => {
     const client = supabaseAdmin || supabase;
     const userId = auth.user.id;
 
-    const [profileRes, ordersRes, depositsRes, withdrawalsRes, referralsRes] = await Promise.all([
+    const [profileRes, ordersRes, depositsRes, withdrawalsRes, referralsRes, bonusesRes] = await Promise.all([
       client.from('profiles').select('*').eq('id', userId).single(),
       client.from('orders').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
       client.from('deposits').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
       client.from('withdrawals').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-      client.from('referrals').select('*').eq('referrer_id', userId).order('created_at', { ascending: false })
+      client.from('referrals').select('*').eq('referrer_id', userId).order('created_at', { ascending: false }),
+      client.from('referral_bonuses').select('amount,status').eq('user_id',userId)
     ]);
 
     if (profileRes.error) throw profileRes.error;
@@ -38,12 +39,15 @@ module.exports = async (req, res) => {
     if (depositsRes.error) throw depositsRes.error;
     if (withdrawalsRes.error) throw withdrawalsRes.error;
     if (referralsRes.error) throw referralsRes.error;
+    if (bonusesRes.error) throw bonusesRes.error;
 
     const orders = ordersRes.data || [];
     const deposits = depositsRes.data || [];
     const withdrawals = withdrawalsRes.data || [];
 
     const totalOrders = orders.length;
+    const totalProfit = orders.filter(o=>o.status==='completed').reduce((sum,o)=>sum+Number(o.profit_amount||0),0);
+    const referralEarnings = (bonusesRes.data||[]).filter(b=>b.status==='paid').reduce((sum,b)=>sum+Number(b.amount||0),0);
     const completedOrders = orders.filter(o => o.status === 'completed').length;
     const pendingOrders = orders.filter(o => o.status === 'pending' || o.status === 'active').length;
     const totalDeposits = deposits
@@ -64,6 +68,8 @@ module.exports = async (req, res) => {
         pending_orders: pendingOrders,
         total_deposits: totalDeposits,
         total_withdrawals: totalWithdrawals,
+        total_profit: totalProfit,
+        referral_earnings: referralEarnings,
         referral_count: (referralsRes.data || []).length
       },
       recent_orders: orders.slice(0, 5),

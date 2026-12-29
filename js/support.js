@@ -1,37 +1,5 @@
-document.addEventListener('DOMContentLoaded', async () => {
-  if (!requireAuth()) return;
-  const user = getUser();
-  document.getElementById('userEmail').textContent = user.email || 'User';
-  document.getElementById('logoutBtn').addEventListener('click', logout);
-
-  document.getElementById('supportForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const subject = document.getElementById('ticketSubject').value.trim();
-    const message = document.getElementById('ticketMessage').value.trim();
-    const msg = document.getElementById('message');
-    const btn = document.getElementById('ticketBtn');
-
-    msg.textContent = '';
-    msg.className = 'alert';
-    btn.disabled = true;
-    btn.textContent = 'Sending...';
-
-    try {
-      const res = await apiRequest('/api/user/support', {
-        method: 'POST',
-        body: JSON.stringify({ subject, message })
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Failed to send ticket');
-      msg.textContent = '✅ Support ticket sent successfully!';
-      msg.classList.add('alert-success');
-      e.target.reset();
-    } catch (err) {
-      msg.textContent = '❌ ' + err.message;
-      msg.classList.add('alert-error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Send Ticket';
-    }
-  });
-});
+document.addEventListener('DOMContentLoaded',async()=>{if(!requireAuth())return;const u=getUser();document.getElementById('userEmail').textContent=u.email||'User';document.getElementById('logoutBtn').addEventListener('click',logout);document.getElementById('supportForm').addEventListener('submit',createTicket);document.getElementById('ticketSelect').addEventListener('change',loadThread);document.getElementById('ticketReplyForm').addEventListener('submit',replyTicket);await loadTickets();});
+async function createTicket(e){e.preventDefault();try{const r=await apiRequest('/api/user/support',{method:'POST',body:JSON.stringify({subject:document.getElementById('ticketSubject').value.trim(),message:document.getElementById('ticketMessage').value.trim()})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Ticket failed');e.target.reset();showToast('Support ticket created','success');await loadTickets();}catch(x){showToast(x.message,'error');}}
+async function loadTickets(){try{const r=await apiRequest('/api/user/support');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load tickets');const s=document.getElementById('ticketSelect');s.innerHTML=(d.tickets||[]).map(t=>`<option value="${t.id}">#${t.id} · ${escapeHtml(t.subject)} · ${escapeHtml(t.status)}</option>`).join('')||'<option value="">No tickets</option>';if(s.value)await loadThread();}catch(e){showToast(e.message,'error');}}
+async function loadThread(){const id=document.getElementById('ticketSelect').value;const box=document.getElementById('ticketThread');if(!id){box.innerHTML='<p class="muted">Select a ticket to view replies.</p>';return;}try{const r=await apiRequest('/api/user/support?ticket_id='+encodeURIComponent(id));const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load ticket');box.innerHTML=(d.messages||[]).map(m=>`<div class="chat-message ${m.is_admin?'admin':'user'}"><b>${m.is_admin?'PrimeTrade Support':'You'}</b><p>${escapeHtml(m.message)}</p><small>${new Date(m.created_at).toLocaleString()}</small></div>`).join('')||'<p>No replies yet.</p>';box.scrollTop=box.scrollHeight;}catch(e){showToast(e.message,'error');}}
+async function replyTicket(e){e.preventDefault();const id=document.getElementById('ticketSelect').value;if(!id)return showToast('Select a ticket first','warning');const field=document.getElementById('ticketReply');try{const r=await apiRequest('/api/user/support',{method:'POST',body:JSON.stringify({action:'reply',ticket_id:id,message:field.value.trim()})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Reply failed');field.value='';showToast('Reply sent','success');await loadThread();}catch(x){showToast(x.message,'error');}}

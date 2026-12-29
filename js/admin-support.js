@@ -1,29 +1,4 @@
-document.addEventListener('DOMContentLoaded', async () => {
-  if (!requireAdmin()) return;
-  document.getElementById('adminEmail').textContent = getUser().email || 'Admin';
-  document.getElementById('logoutBtn').addEventListener('click', logout);
-  await loadTickets();
-});
-
-async function loadTickets() {
-  const tbody = document.getElementById('ticketTableBody');
-  try {
-    const res = await adminRequest('/api/admin/support');
-    const data = await res.json();
-    if (!data.success || !data.tickets || data.tickets.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="loading">No tickets found</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data.tickets.map(t => `
-      <tr>
-        <td>${escapeHtml(t.profiles?.email || '-') }</td>
-        <td>${escapeHtml(t.subject || '-') }</td>
-        <td>${escapeHtml(t.status || '-') }</td>
-        <td>${t.created_at ? new Date(t.created_at).toLocaleString() : '-'}</td>
-      </tr>
-    `).join('');
-  } catch (err) {
-    console.error(err);
-    tbody.innerHTML = '<tr><td colspan="4" class="loading">Failed to load tickets</td></tr>';
-  }
-}
+document.addEventListener('DOMContentLoaded',async()=>{if(!requireAdmin())return;document.getElementById('adminEmail').textContent=getUser().email||'Admin';document.getElementById('logoutBtn').addEventListener('click',logout);document.getElementById('adminTicketReply').addEventListener('submit',sendAdminReply);await loadTickets();});
+async function loadTickets(){try{const r=await adminRequest('/api/admin/support');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load tickets');document.getElementById('ticketTableBody').innerHTML=(d.tickets||[]).map(t=>`<tr><td>${escapeHtml(t.profiles?.email||'-')}</td><td>${escapeHtml(t.subject||'-')}</td><td>${escapeHtml(t.status||'-')}</td><td>${new Date(t.created_at).toLocaleString()}</td><td><button class="btn btn-secondary btn-sm" onclick="openAdminTicket(${t.id})">Open</button></td></tr>`).join('')||'<tr><td colspan="5">No tickets found</td></tr>';}catch(e){showToast(e.message,'error');}}
+async function openAdminTicket(id){try{const r=await adminRequest('/api/admin/support?ticket_id='+id);const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not open ticket');window.activeTicketId=id;document.getElementById('adminTicketPanel').hidden=false;document.getElementById('adminTicketTitle').textContent='#'+id+' · '+(d.ticket?.subject||'Support ticket');document.getElementById('adminTicketStatus').value=d.ticket?.status||'pending';document.getElementById('adminTicketThread').innerHTML=(d.messages||[]).map(m=>`<div class="chat-message ${m.is_admin?'admin':'user'}"><b>${m.is_admin?'Admin':'User'}</b><p>${escapeHtml(m.message)}</p><small>${new Date(m.created_at).toLocaleString()}</small></div>`).join('');document.getElementById('adminTicketPanel').scrollIntoView({behavior:'smooth'});}catch(e){showToast(e.message,'error');}}
+async function sendAdminReply(e){e.preventDefault();if(!window.activeTicketId)return;try{const message=document.getElementById('adminReplyText').value.trim(),status=document.getElementById('adminTicketStatus').value;if(message){const r=await adminRequest('/api/admin/support',{method:'POST',body:JSON.stringify({action:'reply',ticket_id:window.activeTicketId,message,status})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Reply failed');}const s=await adminRequest('/api/admin/support',{method:'POST',body:JSON.stringify({action:'update_ticket',id:window.activeTicketId,status,priority:'normal'})});const sd=await s.json();if(!s.ok||!sd.success)throw new Error(sd.error||'Status update failed');document.getElementById('adminReplyText').value='';showToast('Ticket updated','success');await openAdminTicket(window.activeTicketId);await loadTickets();}catch(x){showToast(x.message,'error');}}

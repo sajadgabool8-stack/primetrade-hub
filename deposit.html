@@ -10,16 +10,16 @@
 
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-logo">PrimeTrade</div>
-      <a href="/dashboard.html" class="nav-link">Dashboard</a>
-      <a href="/products.html" class="nav-link">Products</a>
-      <a href="/orders.html" class="nav-link">My Orders</a>
-      <a href="/deposit.html" class="nav-link active">Deposit</a>
-      <a href="/withdraw.html" class="nav-link">Withdraw</a>
-      <a href="/referral.html" class="nav-link">Referral</a>
-      <a href="/profile.html" class="nav-link">Profile</a>
-      <a href="/messages.html" class="nav-link">Messages</a>
-      <a href="/support.html" class="nav-link">Support</a>
+      <div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade</span></div>
+      <a href="/dashboard.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▦</span><span>Dashboard</span></a>
+      <a href="/products.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a>
+      <a href="/orders.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⇄</span><span>My Orders</span></a>
+      <a href="/deposit.html" class="nav-link active"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposit</span></a>
+      <a href="/withdraw.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdraw</span></a>
+      <a href="/referral.html" class="nav-link"><span class="nav-icon" aria-hidden="true">♧</span><span>Referral</span></a>
+      <a href="/profile.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◎</span><span>Profile</span></a>
+      <a href="/messages.html" class="nav-link"><span class="nav-icon" aria-hidden="true">✉</span><span>Messages</span></a>
+      <a href="/support.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a>
     </aside>
 
     <main class="main">
@@ -54,16 +54,22 @@
               <label for="transactionId">Transaction ID</label>
               <input type="text" id="transactionId" required />
             </div>
+            <div class="form-group"><label for="depositScreenshot">Payment screenshot (JPG, PNG or WEBP · max 2 MB)</label><input type="file" id="depositScreenshot" accept="image/jpeg,image/png,image/webp" required></div>
 
+            <div class="notice" id="depositBonusPreview">Deposit bonus will be calculated using current account settings.</div>
             <button type="submit" class="btn btn-block" id="depositBtn">Submit Deposit Request</button>
             <div class="alert" id="message"></div>
           </form>
         </div>
+        <section class="card"><div class="card-header"><h2 class="card-title">Deposit History</h2></div><div class="table-wrap"><table><thead><tr><th>Amount</th><th>Bonus</th><th>Payment method</th><th>Transaction ID</th><th>Status</th><th>Date</th></tr></thead><tbody id="depositHistory"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
       </div>
+      <section class="card instructions-card" data-instruction-key="deposit_instructions"><h3>Deposit Instructions</h3><ul><li>Select an active payment account shown on this page and verify its details before sending funds.</li><li>Transfer the exact amount to the selected account and enter the correct transaction/reference ID.</li><li>Submit one request per completed transfer. Do not submit a request before making the payment.</li><li>Deposits remain pending until an administrator verifies the incoming payment. Do not send funds to account details received outside the website.</li></ul></section>
     </main>
   </div>
 
-  <script src="/js/auth.js"></script>
+  <script src="/js/toast.js"></script>
+  <script src="/js/auth.js"></script><script src="/js/notifications.js"></script>
 <script src="/js/deposit.js"></script>
+<script src="/js/page-instructions.js"></script>
 </body>
 </html>

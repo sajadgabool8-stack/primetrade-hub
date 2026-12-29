@@ -2,32 +2,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAdmin()) return;
   document.getElementById('adminEmail').textContent = getUser().email || 'Admin';
   document.getElementById('logoutBtn').addEventListener('click', logout);
+  document.getElementById('closeUserDetail').addEventListener('click',()=>document.getElementById('userDetailPanel').hidden=true);
+  document.getElementById('userAdminForm').addEventListener('submit',saveUserSettings);
+  document.getElementById('sendResetLink').addEventListener('click',sendUserReset);
+  document.getElementById('applyBalanceAdjustment').addEventListener('click',adjustUserBalance);
+  document.getElementById('copyUserEmail').addEventListener('click',()=>copyUserField('adminEmailField'));document.getElementById('copyUserWhatsapp').addEventListener('click',()=>copyUserField('adminWhatsapp'));document.getElementById('sendUserMessage').addEventListener('click',sendUserMessage);
   await loadAllUsers();
 });
+async function loadAllUsers(){
+ const tbody=document.getElementById('userTableBody');
+ try{const r=await adminRequest('/api/admin/users');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load users');
+ if(!d.users?.length){tbody.innerHTML='<tr><td colspan="6" class="loading">No users found</td></tr>';return;}
+ tbody.innerHTML=d.users.map(u=>`<tr><td>${escapeHtml(u.full_name||'-')}</td><td>${escapeHtml(u.email||'-')}</td><td>Rs ${Number(u.balance||0).toLocaleString()}</td><td><span class="badge ${u.role==='admin'?'badge-success':'badge-warning'}">${escapeHtml(u.role||'user')}</span></td><td>${u.created_at?new Date(u.created_at).toLocaleDateString():'-'}</td><td><button class="btn btn-secondary btn-sm" type="button" onclick="openUserDetails('${u.id}')">View / Manage</button></td></tr>`).join('');
+ }catch(e){tbody.innerHTML='<tr><td colspan="6" class="loading">'+escapeHtml(e.message)+'</td></tr>';}}
+async function openUserDetails(id){
+ const panel=document.getElementById('userDetailPanel');panel.hidden=false;panel.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('detailTitle').textContent='Loading user…';
+ try{const r=await adminRequest('/api/admin/users?id='+encodeURIComponent(id));const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load user');const p=d.profile;
+ document.getElementById('detailTitle').textContent=(p.full_name||p.email||'User')+' · '+p.id;document.getElementById('detailUserId').value=p.id;document.getElementById('adminFullName').value=p.full_name||'';document.getElementById('adminEmailField').value=p.email||'';document.getElementById('adminWhatsapp').value=p.whatsapp_number||'';document.getElementById('adminStatus').value=p.status||'active';document.getElementById('adminRole').value=p.role||'user';document.getElementById('adminReferralPercent').value=p.referral_percent_override??'';document.getElementById('adminTaxPercent').value=p.withdrawal_tax_percent_override??'';document.getElementById('adminBonusPercent').value=p.deposit_bonus_percent_override??'';document.getElementById('adminNote').value=p.admin_note||'';document.getElementById('contactUserWhatsapp').href='https://wa.me/'+String(p.whatsapp_number||'').replace(/[^0-9]/g,'');
+ const totals=d.totals||{};document.getElementById('userTotals').innerHTML=[['Available balance','Rs '+Number(p.balance||0).toLocaleString()],['Held balance','Rs '+Number(p.held_balance||0).toLocaleString()],['Total deposits','Rs '+Number(totals.total_deposits||0).toLocaleString()],['Total withdrawals','Rs '+Number(totals.total_withdrawals||0).toLocaleString()],['Orders',totals.total_orders||0],['Completed orders',totals.completed_orders||0],['Referrals',totals.referral_count||0],['Paid bonuses','Rs '+Number(totals.earned_bonus||0).toLocaleString()]].map(([a,b])=>`<div class="stat-card"><div class="stat-label">${a}</div><div class="stat-value">${b}</div></div>`).join('');
+ const table=(title,rows,cols)=>`<div class="history-block"><h4>${title} (${rows.length})</h4><div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(x=>`<tr>${cols.map(c=>`<td>${escapeHtml(c[1](x)??'-')}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}">No records</td></tr>`}</tbody></table></div></div>`;
+ document.getElementById('userHistory').innerHTML=table('Deposits',d.deposits,[['Amount',x=>'Rs '+x.amount],['Bonus',x=>'Rs '+(x.bonus_amount||0)],['Status',x=>x.status],['Date',x=>new Date(x.created_at).toLocaleString()]])+table('Withdrawals',d.withdrawals,[['Requested',x=>'Rs '+x.amount],['Tax',x=>'Rs '+(x.tax_amount||0)],['Net',x=>'Rs '+(x.net_amount??x.amount)],['Status',x=>x.status]])+table('Orders',d.orders,[['Amount',x=>'Rs '+x.amount],['Projection',x=>'Rs '+x.profit_amount],['Status',x=>x.status],['End time',x=>x.end_time?new Date(x.end_time).toLocaleString():'-']])+table('Referrals',d.referrals,[['Name',x=>x.referred?.full_name],['Email',x=>x.referred?.email],['Status',x=>x.status],['Bonus',x=>'Rs '+(x.bonus_amount||0)]])+table('Balance ledger',d.balance_logs,[['Type',x=>x.type],['Amount',x=>'Rs '+x.amount],['Before',x=>'Rs '+x.balance_before],['After',x=>'Rs '+x.balance_after],['Note',x=>x.note]])+table('Support tickets',d.support_tickets,[['Subject',x=>x.subject],['Status',x=>x.status],['Date',x=>new Date(x.created_at).toLocaleString()]])+table('User messages',d.messages,[['Subject',x=>x.subject],['Message',x=>x.content||x.message],['Read',x=>x.is_read?'Yes':'No'],['Date',x=>new Date(x.created_at).toLocaleString()]])+table('Admin audit history',d.admin_audit_logs,[['Action',x=>x.action],['Details',x=>JSON.stringify(x.details)],['Date',x=>new Date(x.created_at).toLocaleString()]]);
+ }catch(e){showToast(e.message,'error');}}
+async function saveUserSettings(e){e.preventDefault();const id=document.getElementById('detailUserId').value;const body={action:'update_user',user_id:id,full_name:document.getElementById('adminFullName').value,whatsapp_number:document.getElementById('adminWhatsapp').value,status:document.getElementById('adminStatus').value,role:document.getElementById('adminRole').value,referral_percent_override:document.getElementById('adminReferralPercent').value||null,withdrawal_tax_percent_override:document.getElementById('adminTaxPercent').value||null,deposit_bonus_percent_override:document.getElementById('adminBonusPercent').value||null,admin_note:document.getElementById('adminNote').value};try{const r=await adminRequest('/api/admin/users',{method:'POST',body:JSON.stringify(body)});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Update failed');showToast('User settings saved','success');await loadAllUsers();}catch(e){showToast(e.message,'error');}}
+async function sendUserReset(){try{const r=await adminRequest('/api/admin/users',{method:'POST',body:JSON.stringify({action:'send_password_reset',user_id:document.getElementById('detailUserId').value})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not send reset link');showToast(d.message,'success');}catch(e){showToast(e.message,'error');}}
+async function adjustUserBalance(){const amount=Number(document.getElementById('balanceAdjustment').value);if(!amount){showToast('Enter a non-zero adjustment amount','warning');return;}try{const r=await adminRequest('/api/admin/users',{method:'POST',body:JSON.stringify({action:'adjust_balance',user_id:document.getElementById('detailUserId').value,amount,note:document.getElementById('balanceNote').value})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Balance adjustment failed');showToast('Balance adjusted successfully','success');document.getElementById('balanceAdjustment').value='';await openUserDetails(document.getElementById('detailUserId').value);await loadAllUsers();}catch(e){showToast(e.message,'error');}}
 
-async function loadAllUsers() {
-  const tbody = document.getElementById('userTableBody');
-  try {
-    const res = await adminRequest('/api/admin/users');
-    const data = await res.json();
-    if (!data.success || !data.users || data.users.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="loading">No users found</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data.users.map(u => {
-      const badgeClass = u.role === 'admin' ? 'badge-success' : 'badge-warning';
-      return `
-        <tr>
-          <td>${escapeHtml(u.full_name || '-')}</td>
-          <td>${escapeHtml(u.email || '-')}</td>
-          <td>Rs ${u.balance || 0}</td>
-          <td><span class="badge ${badgeClass}">${escapeHtml(u.role || 'user')}</span></td>
-          <td>${u.created_at ? new Date(u.created_at).toLocaleString() : '-'}</td>
-        </tr>
-      `;
-    }).join('');
-  } catch (err) {
-    console.error(err);
-    tbody.innerHTML = '<tr><td colspan="5" class="loading">Failed to load users</td></tr>';
-  }
-}
+async function copyUserField(id){const v=document.getElementById(id).value;if(!v)return showToast('No value available','warning');try{await navigator.clipboard.writeText(v);showToast('Copied','success');}catch(e){showToast('Clipboard unavailable','error');}}
+async function sendUserMessage(){const id=document.getElementById('detailUserId').value;const message=document.getElementById('userMessageText').value.trim();if(!message)return showToast('Enter a message','warning');try{const r=await adminRequest('/api/admin/messages',{method:'POST',body:JSON.stringify({user_id:id,subject:document.getElementById('userMessageSubject').value.trim(),message})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Message failed');document.getElementById('userMessageText').value='';showToast('Message sent to user','success');}catch(e){showToast(e.message,'error');}}

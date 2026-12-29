@@ -15,6 +15,7 @@ async function loadMessages() {
       container.innerHTML = '<div class="loading">No messages yet</div>';
       return;
     }
+    const unread=(data.messages||[]).filter(m=>!m.is_read); if(unread.length){ showToast(`You have ${unread.length} unread admin message(s)`,'info'); await apiRequest('/api/user/messages',{method:'POST',body:JSON.stringify({action:'mark_read',ids:unread.map(m=>m.id)})}); }
     container.innerHTML = data.messages.map(m => `
       <div class="message-item">
         <h4>${escapeHtml(m.subject || 'Message')}</h4>

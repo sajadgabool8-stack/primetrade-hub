@@ -76,6 +76,6 @@ async function deleteProduct(id) {
     if (!data.success) throw new Error(data.error);
     await loadAdminProducts();
   } catch (e) {
-    alert('❌ ' + e.message);
+    showToast(e.message,'error');
   }
 }

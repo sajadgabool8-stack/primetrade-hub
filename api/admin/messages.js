@@ -26,11 +26,13 @@ module.exports = async (req, res) => {
         const rows = users.map(user => ({ user_id: user.id, sender_id: auth.user.id, subject, content, message: content, is_read: false }));
         const { error } = await supabaseAdmin.from('user_messages').insert(rows);
         if (error) throw error;
+        await supabaseAdmin.from('admin_audit_logs').insert({admin_id:auth.user.id,action:'message_broadcast',details:{subject,recipients:rows.length}});
         return sendJson(res, 201, { success: true, sent: rows.length });
       }
       if (!body.user_id || !body.message) return sendJson(res, 400, { error: 'User id and message are required' });
       const { data, error } = await supabaseAdmin.from('user_messages').insert({ user_id: body.user_id, sender_id: auth.user.id, subject: body.subject || null, content: body.message, message: body.message, is_read: false }).select('*').single();
       if (error) throw error;
+      await supabaseAdmin.from('admin_audit_logs').insert({admin_id:auth.user.id,user_id:body.user_id,action:'user_message_send',details:{message_id:data.id,subject:body.subject||null}});
       return sendJson(res, 201, { success: true, message: data });
     }
     return sendJson(res, 405, { error: 'Method not allowed' });

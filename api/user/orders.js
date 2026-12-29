@@ -15,6 +15,13 @@ module.exports = async (req, res) => {
     }
     if (req.method === 'POST') {
       const body = await parseJsonBody(req);
+      if (body.action === 'sell') {
+        const orderId = Number(body.order_id);
+        if (!Number.isInteger(orderId) || orderId <= 0) return sendJson(res, 400, { error: 'Valid order id required' });
+        const { data: sold, error: sellError } = await supabaseAdmin.rpc('pt_sell_order', { p_order_id: orderId, p_user_id: auth.user.id });
+        if (sellError) { if (sellError.message?.includes('timer has not finished')) return sendJson(res, 409, { error: 'Sell is available after the order timer ends' }); throw sellError; }
+        return sendJson(res, 200, { success: true, order: sold });
+      }
       if (!body.product_id) return sendJson(res, 400, { error: 'Product id is required' });
       const { data, error } = await supabaseAdmin.rpc('pt_create_order', {
         p_user_id: auth.user.id, p_product_id: body.product_id

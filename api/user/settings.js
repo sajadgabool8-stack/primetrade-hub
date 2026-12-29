@@ -24,18 +24,18 @@ module.exports = async (req, res) => {
 
     const client = supabaseAdmin || supabase;
 
-    const { data, error } = await client
+    const [{ data, error }, { data: referralSettings, error: referralError }] = await Promise.all([client
       .from('settings')
       .select('*')
       .order('created_at', { ascending: false })
       .limit(1)
-      .maybeSingle();
+      .maybeSingle(), client.from('referral_settings').select('*').order('created_at',{ascending:false}).limit(1).maybeSingle()]);
 
-    if (error) throw error;
+    if (error) throw error; if (referralError) throw referralError;
 
     return sendJson(res, 200, {
       success: true,
-      settings: data || null
+      settings: data || null, referral_settings: referralSettings || null
     });
   } catch (error) {
     return handleError(res, error);

@@ -1,38 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  if (!requireAuth()) return;
-  const user = getUser();
-  document.getElementById('userEmail').textContent = user.email || 'User';
-  document.getElementById('logoutBtn').addEventListener('click', logout);
-
-  document.getElementById('withdrawForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const amount = document.getElementById('withdrawAmount').value;
-    const method = document.getElementById('withdrawMethod').value;
-    const account = document.getElementById('accountNumber').value;
-    const msg = document.getElementById('message');
-    const btn = document.getElementById('withdrawBtn');
-
-    msg.textContent = '';
-    msg.className = 'alert';
-    btn.disabled = true;
-    btn.textContent = 'Submitting...';
-
-    try {
-      const res = await apiRequest('/api/user/withdrawals', {
-        method: 'POST',
-        body: JSON.stringify({ amount, payment_method: method, account_details: account })
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Request failed');
-      msg.textContent = '✅ Withdraw request submitted successfully!';
-      msg.classList.add('alert-success');
-      e.target.reset();
-    } catch (err) {
-      msg.textContent = '❌ ' + err.message;
-      msg.classList.add('alert-error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Submit Withdraw Request';
-    }
-  });
+ if(!requireAuth())return;const u=getUser();document.getElementById('userEmail').textContent=u.email||'User';document.getElementById('logoutBtn').addEventListener('click',logout);
+ const amountEl=document.getElementById('withdrawAmount');let taxPercent=0;try{const r=await apiRequest('/api/user/withdrawals');const d=await r.json();if(r.ok&&d.success){taxPercent=Number(d.tax_percent||0);amountEl.min=String(d.min_withdrawal||0);if(d.is_withdrawal_enabled===false){document.getElementById('withdrawBtn').disabled=true;document.getElementById('withdrawTaxPreview').textContent='Withdrawals are currently disabled by the administrator.';}const tbody=document.getElementById('withdrawHistory');if(tbody)tbody.innerHTML=(d.withdrawals||[]).map(x=>`<tr><td>Rs ${Number(x.amount||0).toFixed(2)}</td><td>Rs ${Number(x.tax_amount||0).toFixed(2)} (${Number(x.tax_percent||taxPercent)}%)</td><td>Rs ${Number(x.net_amount??x.amount??0).toFixed(2)}</td><td>${escapeHtml(x.payment_method||'-')}</td><td><span class="badge">${escapeHtml(x.status)}</span></td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('')||'<tr><td colspan="6">No withdrawals yet</td></tr>';}}catch(e){console.error(e);}
+ const preview=()=>{const amount=Math.max(0,Number(amountEl.value||0));const tax=amount*taxPercent/100;document.getElementById('withdrawTaxPreview').textContent=`Tax: ${taxPercent}% · Tax amount: Rs ${tax.toFixed(2)} · You will receive: Rs ${(amount-tax).toFixed(2)}. Rejected requests are refunded in full without tax.`;};amountEl.addEventListener('input',preview);preview();
+ document.getElementById('withdrawForm').addEventListener('submit',async e=>{e.preventDefault();const msg=document.getElementById('message'),btn=document.getElementById('withdrawBtn');btn.disabled=true;btn.textContent='Submitting…';try{const r=await apiRequest('/api/user/withdrawals',{method:'POST',body:JSON.stringify({amount:amountEl.value,payment_method:document.getElementById('withdrawMethod').value,account_details:document.getElementById('accountNumber').value})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Request failed');showToast('Withdrawal request submitted','success');e.target.reset();preview();}catch(x){showToast(x.message,'error');}finally{btn.disabled=false;btn.textContent='Submit Withdraw Request';}});
 });

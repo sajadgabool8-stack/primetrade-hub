@@ -10,16 +10,16 @@
 
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-logo">PrimeTrade</div>
-      <a href="/dashboard.html" class="nav-link">Dashboard</a>
-      <a href="/products.html" class="nav-link">Products</a>
-      <a href="/orders.html" class="nav-link active">My Orders</a>
-      <a href="/deposit.html" class="nav-link">Deposit</a>
-      <a href="/withdraw.html" class="nav-link">Withdraw</a>
-      <a href="/referral.html" class="nav-link">Referral</a>
-      <a href="/profile.html" class="nav-link">Profile</a>
-      <a href="/messages.html" class="nav-link">Messages</a>
-      <a href="/support.html" class="nav-link">Support</a>
+      <div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade</span></div>
+      <a href="/dashboard.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▦</span><span>Dashboard</span></a>
+      <a href="/products.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a>
+      <a href="/orders.html" class="nav-link active"><span class="nav-icon" aria-hidden="true">⇄</span><span>My Orders</span></a>
+      <a href="/deposit.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposit</span></a>
+      <a href="/withdraw.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdraw</span></a>
+      <a href="/referral.html" class="nav-link"><span class="nav-icon" aria-hidden="true">♧</span><span>Referral</span></a>
+      <a href="/profile.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◎</span><span>Profile</span></a>
+      <a href="/messages.html" class="nav-link"><span class="nav-icon" aria-hidden="true">✉</span><span>Messages</span></a>
+      <a href="/support.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a>
     </aside>
 
     <main class="main">
@@ -47,19 +47,23 @@
                   <th>Status</th>
                   <th>Start Time</th>
                   <th>End Time</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody id="orderTableBody">
-                <tr><td colspan="6" class="loading">Loading...</td></tr>
+                <tr><td colspan="7" class="loading">Loading...</td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </div>
+      <section class="card instructions-card" data-instruction-key="order_instructions"><h3>Order Purchase & Sell Rules</h3><ul><li>Review the product price, duration and displayed illustrative projection before purchasing.</li><li>The purchase amount is deducted from your available balance when the order is created.</li><li>The Sell option remains unavailable until the server-side order timer has finished.</li><li>After the timer ends, use Sell to request settlement. The server verifies the order status and end time before crediting the configured return.</li><li>An administrator may cancel an order under the site’s order policy; eligible refunds are processed to the account balance.</li></ul></section>
     </main>
   </div>
 
-  <script src="/js/auth.js"></script>
+  <script src="/js/toast.js"></script>
+  <script src="/js/auth.js"></script><script src="/js/notifications.js"></script>
 <script src="/js/orders.js"></script>
+<script src="/js/page-instructions.js"></script>
 </body>
 </html>
