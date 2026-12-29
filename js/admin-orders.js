@@ -27,10 +27,12 @@ async function loadAdminOrders() {
           <td>Rs ${o.profit_amount || 0}</td>
           <td><span class="badge ${badgeClass}">${escapeHtml(o.status)}</span></td>
           <td>${o.created_at ? new Date(o.created_at).toLocaleString() : '-'}</td>
-          <td>${o.status==='active'||o.status==='pending'?`<button class="btn btn-secondary btn-sm" onclick="editOrder(${o.id},${Number(o.profit_amount||0)},${Number(o.total_return||0)})">Edit</button> <button class="btn btn-success btn-sm" onclick="setOrderStatus(${o.id},'completed')">Complete</button> <button class="btn btn-danger btn-sm" onclick="setOrderStatus(${o.id},'cancelled')">Cancel</button>`:'—'}</td>
+          <td>${o.status==='active'||o.status==='pending'?`<button class="btn btn-secondary btn-sm" type="button" data-order-edit="${escapeHtml(o.id)}" data-profit="${Number(o.profit_amount||0)}" data-total="${Number(o.total_return||0)}">Edit</button> <button class="btn btn-success btn-sm" type="button" data-order-status="completed" data-order-id="${escapeHtml(o.id)}">Complete</button> <button class="btn btn-danger btn-sm" type="button" data-order-status="cancelled" data-order-id="${escapeHtml(o.id)}">Cancel</button>`:'—'}</td>
         </tr>
       `;
     }).join('');
+    tbody.querySelectorAll('[data-order-edit]').forEach(b => b.addEventListener('click', () => editOrder(b.dataset.orderEdit, Number(b.dataset.profit), Number(b.dataset.total))));
+    tbody.querySelectorAll('[data-order-status]').forEach(b => b.addEventListener('click', () => setOrderStatus(b.dataset.orderId, b.dataset.orderStatus)));
   } catch (err) {
     console.error(err);
     tbody.innerHTML = '<tr><td colspan="7" class="loading">Failed to load orders</td></tr>';

@@ -3,6 +3,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const user = getUser();
   const profile = getProfile();
   document.getElementById('userEmail').textContent = user.email || 'User';
+  const displayName = document.getElementById('profileDisplayName'); if (displayName) displayName.textContent = profile.full_name || 'My Account';
+  const displayEmail = document.getElementById('profileDisplayEmail'); if (displayEmail) displayEmail.textContent = user.email || profile.email || '';
   document.getElementById('logoutBtn').addEventListener('click', logout);
 
   document.getElementById('fullName').value = profile.full_name || '';

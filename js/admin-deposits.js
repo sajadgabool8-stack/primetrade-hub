@@ -28,13 +28,15 @@ async function loadDeposits() {
           <td><span class="badge ${badgeClass}">${escapeHtml(d.status)}</span></td>
           <td>
             ${d.status === 'pending' ? `
-              <button class="btn btn-success" onclick="approveDeposit(${d.id})">Approve & credit</button>
-              <button class="btn btn-danger" onclick="rejectDeposit(${d.id})">Reject</button>
+              <button class="btn btn-success" type="button" data-deposit-approve="${escapeHtml(d.id)}">Approve & credit</button>
+              <button class="btn btn-danger" type="button" data-deposit-reject="${escapeHtml(d.id)}">Reject</button>
             ` : '-'}
           </td>
         </tr>
       `;
     }).join('');
+    tbody.querySelectorAll('[data-deposit-approve]').forEach(b => b.addEventListener('click', () => approveDeposit(b.dataset.depositApprove)));
+    tbody.querySelectorAll('[data-deposit-reject]').forEach(b => b.addEventListener('click', () => rejectDeposit(b.dataset.depositReject)));
   } catch (err) {
     console.error(err);
     tbody.innerHTML = '<tr><td colspan="8" class="loading">Failed to load deposits</td></tr>';
@@ -43,9 +45,9 @@ async function loadDeposits() {
 
 async function approveDeposit(id) {
   if (!confirm('Only approve after verifying the payment has reached your account. Continue?')) return;
-  const bonusPercent = prompt('Optional deposit bonus percentage override (leave blank to use user/global setting):','');
+  const bonusPercent = prompt('Bonus percentage (leave blank to use the user/global setting; enter 0 for no percentage bonus):','');
   if (bonusPercent === null) return;
-  const bonusAmount = prompt('Optional fixed bonus amount (Rs). Leave blank to calculate from percentage:', '');
+  const bonusAmount = prompt('Fixed bonus amount in Rs (leave blank to calculate by percentage; if entered, this fixed amount takes priority):', '');
   if (bonusAmount === null) return;
   try {
     const res = await adminRequest('/api/admin/deposits', {

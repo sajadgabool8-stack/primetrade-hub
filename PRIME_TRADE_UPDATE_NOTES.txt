@@ -1,0 +1,39 @@
+PrimeTrade update notes
+=======================
+
+IMPORTANT: This package contains a NEW UUID-specific admin SQL migration matched to the current project source.
+
+New SQL file:
+supabase/migrations/202612290002_primetrade_admin_uuid_controls.sql
+
+Supabase steps:
+1. Take a database backup first.
+2. Open Supabase Dashboard -> SQL Editor.
+3. Open the SQL file above from this package, copy its full contents into a new SQL query, and run it once.
+4. Do not rerun the older BIGINT admin-control migrations for this update.
+5. After it succeeds, deploy the website source and test admin actions with small/test records first.
+
+This new migration creates uniquely named UUID RPCs:
+- pt_review_withdrawal_uuid
+- pt_review_deposit_uuid
+- pt_admin_update_order_uuid
+
+The matching API endpoints in this package call these UUID-specific RPCs. Existing BIGINT functions are left in place; they are not dropped or overwritten.
+
+Included admin fixes:
+- Product edit/deactivate buttons now pass UUID IDs safely.
+- Order edit/complete/cancel buttons now pass UUID IDs safely.
+- Deposit approve/reject buttons now pass UUID IDs safely.
+- Withdrawal approve/reject buttons now pass UUID IDs safely.
+- User Control Center referral records are loaded without relying on a fragile PostgREST relationship alias.
+- Deposit approval bonus is credited in the same transaction and only once while the request is pending. A fixed bonus amount, when supplied, takes priority over percentage calculation. Rejected deposits receive no bonus.
+
+Design updates:
+- Dark navy / neon cyan / blue / purple visual layer.
+- Responsive dashboard hero, wallet illustration, referral gift illustration, and profile avatar.
+- Existing user workflows and Payment Accounts UI/code are intentionally left unchanged.
+
+Testing notes:
+- JavaScript syntax checks are included in the preparation workflow.
+- This package has not been connected to or tested against your live Supabase project. SQL execution and live admin action verification must happen in your Supabase environment before production deployment.
+- Do not deploy until you have reviewed and approved the ZIP.

@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
     if (req.method === 'POST') {
       const body = await parseJsonBody(req);
       if (!body.id || !['approved', 'rejected'].includes(body.status)) return sendJson(res, 400, { error: 'A withdrawal id and valid status (approved/rejected) are required' });
-      const { data, error } = await supabaseAdmin.rpc('pt_review_withdrawal', { p_withdrawal_id: body.id, p_status: body.status, p_admin_note: body.admin_note || null });
+      const { data, error } = await supabaseAdmin.rpc('pt_review_withdrawal_uuid', { p_withdrawal_id: body.id, p_status: body.status, p_admin_note: body.admin_note || null });
       if (error) throw error;
       await supabaseAdmin.from('admin_audit_logs').insert({ admin_id: auth.user.id, user_id: data.user_id, action: `withdrawal_${body.status}`, details: { withdrawal_id: data.id, amount: data.amount, tax_amount: data.tax_amount, net_amount: data.net_amount, admin_note: body.admin_note || null } });
       return sendJson(res, 200, { success: true, withdrawal: data });

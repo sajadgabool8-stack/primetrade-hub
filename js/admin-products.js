@@ -56,9 +56,11 @@ async function loadAdminProducts() {
         <td>Rs ${p.price || 0}</td>
         <td>${p.profit_percent || 0}%</td>
         <td>${Math.ceil((p.duration_minutes || 0) / 60) || 0}h</td>
-        <td><button class="btn btn-secondary" onclick="editProduct(${p.id})">Edit</button> <button class="btn btn-danger" onclick="deleteProduct(${p.id})">Deactivate</button></td>
+        <td><button class="btn btn-secondary" type="button" data-product-edit="${escapeHtml(p.id)}">Edit</button> <button class="btn btn-danger" type="button" data-product-deactivate="${escapeHtml(p.id)}">Deactivate</button></td>
       </tr>
     `).join('');
+    tbody.querySelectorAll('[data-product-edit]').forEach(b => b.addEventListener('click', () => editProduct(b.dataset.productEdit)));
+    tbody.querySelectorAll('[data-product-deactivate]').forEach(b => b.addEventListener('click', () => deleteProduct(b.dataset.productDeactivate)));
   } catch (err) {
     console.error(err);
     tbody.innerHTML = '<tr><td colspan="5" class="loading">Failed to load products</td></tr>';
@@ -79,4 +81,4 @@ async function deleteProduct(id) {
     showToast(e.message,'error');
   }
 }
-async function editProduct(id){try{const r=await adminRequest('/api/admin/products');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load products');const p=(d.products||[]).find(x=>Number(x.id)===Number(id));if(!p)throw new Error('Product not found');const f=document.getElementById('addProductForm');f.dataset.editId=p.id;document.getElementById('pName').value=p.name||'';document.getElementById('pPrice').value=p.price||'';document.getElementById('pProfit').value=p.profit_percent||0;document.getElementById('pDuration').value=Math.max(1,Math.ceil(Number(p.duration_minutes||60)/60));document.getElementById('pImage').value=p.image_url||'';document.getElementById('pDesc').value=p.description||'';document.getElementById('addProductBtn').textContent='Update Product';f.scrollIntoView({behavior:'smooth'});}catch(e){showToast(e.message,'error');}}
+async function editProduct(id){try{const r=await adminRequest('/api/admin/products');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load products');const p=(d.products||[]).find(x=>String(x.id)===String(id));if(!p)throw new Error('Product not found');const f=document.getElementById('addProductForm');f.dataset.editId=p.id;document.getElementById('pName').value=p.name||'';document.getElementById('pPrice').value=p.price||'';document.getElementById('pProfit').value=p.profit_percent||0;document.getElementById('pDuration').value=Math.max(1,Math.ceil(Number(p.duration_minutes||60)/60));document.getElementById('pImage').value=p.image_url||'';document.getElementById('pDesc').value=p.description||'';document.getElementById('addProductBtn').textContent='Update Product';f.scrollIntoView({behavior:'smooth'});}catch(e){showToast(e.message,'error');}}

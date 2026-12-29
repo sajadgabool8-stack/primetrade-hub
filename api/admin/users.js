@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
         supabaseAdmin.from('deposits').select('id,amount,status,created_at,bonus_amount,bonus_percent').eq('user_id', userId).order('created_at', { ascending: false }),
         supabaseAdmin.from('withdrawals').select('id,amount,status,created_at,tax_amount,net_amount,tax_percent').eq('user_id', userId).order('created_at', { ascending: false }),
         supabaseAdmin.from('orders').select('id,amount,profit_amount,total_return,status,created_at,end_time').eq('user_id', userId).order('created_at', { ascending: false }),
-        supabaseAdmin.from('referrals').select('id,status,bonus_percent,bonus_amount,created_at,referred:profiles!referrals_referred_id_fkey(email,full_name)').eq('referrer_id', userId).order('created_at', { ascending: false }),
+        supabaseAdmin.from('referrals').select('id,referred_id,status,bonus_percent,bonus_amount,created_at').eq('referrer_id', userId).order('created_at', { ascending: false }),
         supabaseAdmin.from('referral_bonuses').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
         supabaseAdmin.from('balance_logs').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(100),
         supabaseAdmin.from('support_tickets').select('*').eq('user_id',userId).order('created_at',{ascending:false}),
@@ -27,8 +27,17 @@ module.exports = async (req, res) => {
         supabaseAdmin.from('admin_audit_logs').select('*').eq('user_id',userId).order('created_at',{ascending:false}).limit(100)
       ]);
       for (const r of [profile,deposits,withdrawals,orders,referrals,bonuses,logs,tickets,messages,audit]) if (r.error) throw r.error;
+      const referredIds = (referrals.data || []).map(x => x.referred_id).filter(Boolean);
+      let referredProfiles = [];
+      if (referredIds.length) {
+        const referredResult = await supabaseAdmin.from('profiles').select('id,email,full_name').in('id', referredIds);
+        if (referredResult.error) throw referredResult.error;
+        referredProfiles = referredResult.data || [];
+      }
+      const referredById = Object.fromEntries(referredProfiles.map(x => [x.id, x]));
+      const referralRows = (referrals.data || []).map(x => ({ ...x, referred: referredById[x.referred_id] || null }));
       const sum = (rows, field='amount') => (rows || []).reduce((n,x)=>n+Number(x[field]||0),0);
-      return sendJson(res, 200, { success: true, profile: profile.data, deposits: deposits.data||[], withdrawals: withdrawals.data||[], orders: orders.data||[], referrals: referrals.data||[], bonuses: bonuses.data||[], balance_logs: logs.data||[], support_tickets:tickets.data||[], messages:messages.data||[], admin_audit_logs:audit.data||[], totals: { total_deposits:sum(deposits.data.filter(x=>x.status==='approved')), total_withdrawals:sum(withdrawals.data.filter(x=>x.status==='approved')), total_orders:orders.data.length, completed_orders:orders.data.filter(x=>x.status==='completed').length, referral_count:referrals.data.length, earned_bonus:sum(bonuses.data.filter(x=>x.status==='paid')) } });
+      return sendJson(res, 200, { success: true, profile: profile.data, deposits: deposits.data||[], withdrawals: withdrawals.data||[], orders: orders.data||[], referrals: referralRows, bonuses: bonuses.data||[], balance_logs: logs.data||[], support_tickets:tickets.data||[], messages:messages.data||[], admin_audit_logs:audit.data||[], totals: { total_deposits:sum(deposits.data.filter(x=>x.status==='approved')), total_withdrawals:sum(withdrawals.data.filter(x=>x.status==='approved')), total_orders:orders.data.length, completed_orders:orders.data.filter(x=>x.status==='completed').length, referral_count:referralRows.length, earned_bonus:sum(bonuses.data.filter(x=>x.status==='paid')) } });
     }
     if (req.method === 'POST') {
       const body = await parseJsonBody(req);

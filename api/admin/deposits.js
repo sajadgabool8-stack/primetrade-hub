@@ -25,7 +25,7 @@ module.exports = async (req, res) => {
       const bonus = body.bonus_amount === '' || body.bonus_amount === undefined ? null : Number(body.bonus_amount);
       if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) return sendJson(res, 400, { error: 'Bonus percentage must be between 0 and 100' });
       if (bonus !== null && (!Number.isFinite(bonus) || bonus < 0)) return sendJson(res, 400, { error: 'Bonus amount must be zero or more' });
-      const { data, error } = await supabaseAdmin.rpc('pt_review_deposit', { p_deposit_id: body.id, p_status: body.status, p_admin_note: body.admin_note || null, p_bonus_percent: pct, p_bonus_amount: bonus });
+      const { data, error } = await supabaseAdmin.rpc('pt_review_deposit_uuid', { p_deposit_id: body.id, p_status: body.status, p_admin_note: body.admin_note || null, p_bonus_percent: pct, p_bonus_amount: bonus });
       if (error) throw error;
       await supabaseAdmin.from('admin_audit_logs').insert({ admin_id: auth.user.id, user_id: data.user_id, action: `deposit_${body.status}`, details: { deposit_id: data.id, amount: data.amount, bonus_amount: data.bonus_amount || 0, admin_note: body.admin_note || null } });
       return sendJson(res, 200, { success: true, deposit: data });

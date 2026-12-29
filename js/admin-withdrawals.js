@@ -29,13 +29,15 @@ async function loadWithdrawals() {
           <td><span class="badge ${badgeClass}">${escapeHtml(w.status)}</span></td>
           <td>
             ${w.status === 'pending' ? `
-              <button class="btn btn-success" onclick="approveWithdraw(${w.id})">Mark paid</button>
-              <button class="btn btn-danger" onclick="rejectWithdraw(${w.id})">Reject</button>
+              <button class="btn btn-success" type="button" data-withdraw-approve="${escapeHtml(w.id)}">Mark paid</button>
+              <button class="btn btn-danger" type="button" data-withdraw-reject="${escapeHtml(w.id)}">Reject</button>
             ` : '-'}
           </td>
         </tr>
       `;
     }).join('');
+    tbody.querySelectorAll('[data-withdraw-approve]').forEach(b => b.addEventListener('click', () => approveWithdraw(b.dataset.withdrawApprove)));
+    tbody.querySelectorAll('[data-withdraw-reject]').forEach(b => b.addEventListener('click', () => rejectWithdraw(b.dataset.withdrawReject)));
   } catch (err) {
     console.error(err);
     tbody.innerHTML = '<tr><td colspan="8" class="loading">Failed to load withdrawals</td></tr>';

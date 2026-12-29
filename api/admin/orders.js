@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
         return sendJson(res,200,{success:true,order:data});
       }
       if (!body.id || !['pending', 'active', 'completed', 'cancelled', 'rejected'].includes(body.status)) return sendJson(res, 400, { error: 'Order id and valid status are required' });
-      const { data, error } = await supabaseAdmin.rpc('pt_admin_update_order', {
+      const { data, error } = await supabaseAdmin.rpc('pt_admin_update_order_uuid', {
         p_order_id: body.id, p_status: body.status, p_sold_at: body.sold_at || null
       });
       if (error) throw error;
