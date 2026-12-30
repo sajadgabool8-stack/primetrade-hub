@@ -187,7 +187,13 @@ module.exports = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('REGISTRATION API ERROR:', error);
-    return handleError(res, error);
-  }
-};
+  console.error('REGISTRATION API ERROR:', error);
+
+  return sendJson(res, 500, {
+    success: false,
+    error: 'Registration Error',
+    detail: error?.message || String(error),
+    code: error?.code || null,
+    hint: error?.hint || null
+  });
+}
