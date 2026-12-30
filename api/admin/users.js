@@ -493,7 +493,13 @@ module.exports = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('ADMIN USERS API ERROR:', error);
-    return handleError(res, error);
-  }
-};
+  console.error('ADMIN USERS API ERROR:', error);
+
+  return sendJson(res, 500, {
+    success: false,
+    error: 'Balance Adjustment Error',
+    detail: error?.message || String(error),
+    code: error?.code || null,
+    hint: error?.hint || null
+  });
+}
