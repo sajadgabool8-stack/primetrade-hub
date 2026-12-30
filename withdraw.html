@@ -9,75 +9,175 @@
   <link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
+<div class="app">
 
-  <div class="app">
-    <aside class="sidebar" id="sidebar">
-      <div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade</span></div>
-      <a href="/dashboard.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▦</span><span>Dashboard</span></a>
-      <a href="/products.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a>
-      <a href="/orders.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⇄</span><span>My Orders</span></a>
-      <a href="/deposit.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposit</span></a>
-      <a href="/withdraw.html" class="nav-link active"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdraw</span></a>
-      <a href="/referral.html" class="nav-link"><span class="nav-icon" aria-hidden="true">♧</span><span>Referral</span></a>
-      <a href="/profile.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◎</span><span>Profile</span></a>
-      <a href="/messages.html" class="nav-link"><span class="nav-icon" aria-hidden="true">✉</span><span>Messages</span></a>
-      <a href="/support.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a>
-    </aside>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <span class="brand-mark">PT</span>
+      <span>PrimeTrade</span>
+    </div>
+    <a href="/dashboard.html" class="nav-link"><span class="nav-icon">▦</span><span>Dashboard</span></a>
+    <a href="/products.html" class="nav-link"><span class="nav-icon">◈</span><span>Products</span></a>
+    <a href="/orders.html" class="nav-link"><span class="nav-icon">⇄</span><span>My Orders</span></a>
+    <a href="/deposit.html" class="nav-link"><span class="nav-icon">↓</span><span>Deposit</span></a>
+    <a href="/withdraw.html" class="nav-link active"><span class="nav-icon">↑</span><span>Withdraw</span></a>
+    <a href="/referral.html" class="nav-link"><span class="nav-icon">♧</span><span>Referral</span></a>
+    <a href="/profile.html" class="nav-link"><span class="nav-icon">◎</span><span>Profile</span></a>
+    <a href="/messages.html" class="nav-link"><span class="nav-icon">✉</span><span>Messages</span></a>
+    <a href="/support.html" class="nav-link"><span class="nav-icon">◌</span><span>Support</span></a>
+  </aside>
 
-    <main class="main">
-      <header class="topbar">
-        <button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">Menu</button>
-        <h1>Withdraw Funds</h1>
-        <div class="user-info">
-          <span id="userEmail">Loading...</span>
-          <button class="btn btn-secondary" id="logoutBtn">Logout</button>
+  <main class="main">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle" type="button">Menu</button>
+      <h1>Withdraw Funds</h1>
+      <div class="user-info">
+        <span id="userEmail">Loading...</span>
+        <button class="btn btn-secondary" id="logoutBtn" type="button">Logout</button>
+      </div>
+    </header>
+
+    <div class="wallet-shortcuts">
+      <a class="btn btn-secondary" href="/deposit.html">＋ Deposit</a>
+      <a class="btn" href="/withdraw.html" aria-current="page">↗ Withdraw</a>
+    </div>
+
+    <div class="content">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Make a Withdrawal Request</h2>
         </div>
-      </header>
 
-      <div class="wallet-shortcuts"><a class="btn btn-secondary" href="/deposit.html">＋ Deposit</a><a class="btn" href="/withdraw.html" aria-current="page">↗ Withdraw</a></div>
-      <div class="content">
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">Make a Withdraw Request</div>
+        <form id="withdrawForm">
+
+          <div class="form-group">
+            <label for="withdrawAmount">Withdrawal Amount (Rs)</label>
+            <input
+              type="number"
+              id="withdrawAmount"
+              min="500"
+              step="0.01"
+              placeholder="Enter withdrawal amount"
+              required
+            />
           </div>
 
-          <form id="withdrawForm">
-            <div class="form-group">
-              <label for="withdrawAmount">Withdraw Amount (Rs)</label>
-              <input type="number" id="withdrawAmount" min="500" required />
+          <div class="form-group">
+            <label for="withdrawMethod">Withdrawal Method</label>
+            <select id="withdrawMethod" required>
+              <option value="">Select Payment Method</option>
+              <option value="jazzcash">JazzCash</option>
+              <option value="easypaisa">Easypaisa</option>
+              <option value="bank">Bank Transfer</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="accountTitle">Account Title</label>
+            <input
+              type="text"
+              id="accountTitle"
+              maxlength="100"
+              placeholder="Enter account holder full name"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="accountNumber">Account Number / IBAN / Mobile Number</label>
+            <input
+              type="text"
+              id="accountNumber"
+              maxlength="100"
+              placeholder="Enter your account number"
+              autocomplete="off"
+              required
+            />
+          </div>
+
+          <div class="card" style="margin:18px 0;padding:16px;">
+            <h3 style="margin-top:0;">Withdrawal Summary</h3>
+
+            <div style="display:flex;justify-content:space-between;margin:12px 0;">
+              <span>Withdrawal Amount</span>
+              <strong id="previewAmount">Rs 0.00</strong>
             </div>
 
-            <div class="form-group">
-              <label for="withdrawMethod">Withdraw Method</label>
-              <select id="withdrawMethod" required>
-                <option value="">Select Method</option>
-                <option value="jazzcash">JazzCash</option>
-                <option value="easypaisa">Easypaisa</option>
-                <option value="bank">Bank Transfer</option>
-              </select>
+            <div style="display:flex;justify-content:space-between;margin:12px 0;">
+              <span>Withdrawal Fee (<span id="feePercent">0</span>%)</span>
+              <strong id="previewFee">Rs 0.00</strong>
             </div>
 
-            <div class="form-group">
-              <label for="accountNumber">Account / Mobile Number</label>
-              <input type="text" id="accountNumber" required />
-            </div>
-            <div class="notice" id="withdrawTaxPreview">Withdrawal tax will be calculated from the current account settings.</div>
+            <div style="border-top:1px solid rgba(128,128,128,.3);margin:14px 0;"></div>
 
-            <button type="submit" class="btn btn-block" id="withdrawBtn">Submit Withdraw Request</button>
-            <div class="alert" id="message"></div>
-          </form>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>You Will Receive</strong>
+              <strong id="previewNet" style="font-size:21px;color:#16c784;">Rs 0.00</strong>
+            </div>
+
+            <p id="withdrawTaxPreview" class="notice" style="margin-bottom:0;">
+              Loading withdrawal fee settings...
+            </p>
+          </div>
+
+          <button type="submit" class="btn btn-block" id="withdrawBtn">
+            Submit Withdrawal Request
+          </button>
+
+          <div class="alert" id="message" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Withdrawal History</h2>
         </div>
-        <section class="card"><div class="card-header"><h2 class="card-title">Withdrawal History</h2></div><div class="table-wrap"><table><thead><tr><th>Requested</th><th>Tax</th><th>Net amount</th><th>Method</th><th>Status</th><th>Date</th></tr></thead><tbody id="withdrawHistory"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
-      </div>
-      <section class="card instructions-card" data-instruction-key="withdrawal_instructions"><h3>Withdrawal Instructions</h3><ul><li>Enter the amount you want to withdraw and check the tax percentage, tax amount and net amount before submitting.</li><li>Use an account or wallet that belongs to you and carefully verify the destination details.</li><li>Only one withdrawal request may remain pending at a time. A pending amount is held until the request is approved or rejected.</li><li>If approved, the net amount is paid after the displayed tax. If rejected, the full held amount is returned and no tax is charged.</li></ul></section>
-    </main>
-  </div>
 
-  <script src="/js/toast.js"></script>
-  <script src="/js/auth.js"></script><script src="/js/notifications.js"></script>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Requested Amount</th>
+                <th>Fee</th>
+                <th>Net Receive</th>
+                <th>Method</th>
+                <th>Account Title</th>
+                <th>Account Number</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="withdrawHistory">
+              <tr><td colspan="8">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="card instructions-card"
+      data-instruction-key="withdrawal_instructions">
+      <h3>Withdrawal Instructions</h3>
+      <ul>
+        <li>Enter the amount you want to withdraw and review the fee and net receive amount.</li>
+        <li>Enter your own account title and correct account number.</li>
+        <li>Only one withdrawal request may remain pending at a time.</li>
+        <li>The withdrawal amount is held until the request is approved or rejected.</li>
+        <li>If approved, the net amount is paid after the displayed fee.</li>
+        <li>If rejected, the held amount is returned without charging a fee.</li>
+      </ul>
+    </section>
+
+  </main>
+</div>
+
+<script src="/js/toast.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/notifications.js"></script>
 <script src="/js/withdraw.js"></script>
 <script src="/js/page-instructions.js"></script>
 <script src="/js/mobile-nav.js"></script>
-  <script src="/js/pwa.js"></script>
+<script src="/js/pwa.js"></script>
 </body>
 </html>
