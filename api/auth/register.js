@@ -190,12 +190,9 @@ module.exports = async (req, res) => {
           await supabaseAdmin
             .from('referrals')
             .insert({
-              user_id: referrer.id,
               referrer_id: referrer.id,
               referred_id: userId,
-              referred_user_id: userId,
-              referral_code: requestedReferral,
-              referred_email: email
+              status: 'pending'
             });
 
         if (

@@ -1,235 +1,68 @@
-let orderRefreshInterval = null;
-let orderTimerInterval = null;
-let isSellingOrder = false;
-
 document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAuth()) return;
-
   const user = getUser();
-
-  const emailElement = document.getElementById('userEmail');
-  const logoutButton = document.getElementById('logoutBtn');
-  const tbody = document.getElementById('orderTableBody');
-
-  if (emailElement) {
-    emailElement.textContent = user.email || 'User';
-  }
-
-  if (logoutButton) {
-    logoutButton.addEventListener('click', logout);
-  }
-
-  if (tbody) {
-    tbody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-sell-order]');
-
-      if (!button || button.disabled) return;
-
-      const orderId = button.getAttribute('data-order-id');
-
-      if (orderId) {
-        sellOrder(orderId, button);
-      }
-    });
-  }
-
+  document.getElementById('userEmail').textContent = user.email || 'User';
+  document.getElementById('logoutBtn').addEventListener('click', logout);
   await loadOrders();
-
-  // Update countdown every second without reloading the page
-  orderTimerInterval = setInterval(updateOrderTimers, 1000);
-
-  // Refresh order status periodically from server
-  orderRefreshInterval = setInterval(() => {
-    if (!isSellingOrder) {
-      loadOrders();
-    }
-  }, 30000);
+  setInterval(updateCountdownLabels, 1000);
+  setInterval(loadOrders, 15000);
 });
 
-async function loadOrders() {
-  const tbody = document.getElementById('orderTableBody');
-
-  if (!tbody) return;
-
-  try {
-    const response = await apiRequest('/api/user/orders');
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(data.error || 'Could not load orders');
-    }
-
-    const orders = data.orders || [];
-
-    if (!orders.length) {
-      tbody.innerHTML =
-        '<tr><td colspan="7" class="loading">No orders found</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = orders.map((order) => {
-      const orderId = String(order.id || '');
-      const safeId = escapeHtml(orderId);
-      const productName = escapeHtml(order.products?.name || '-');
-
-      const amount = Number(order.amount || 0);
-      const profit = Number(order.profit_amount || 0);
-
-      const status = String(order.status || '').toLowerCase();
-
-      const startTime = order.start_time
-        ? new Date(order.start_time).toLocaleString()
-        : '-';
-
-      const endTime = order.end_time
-        ? new Date(order.end_time).toLocaleString()
-        : '-';
-
-      let actionHtml = '-';
-
-      if (status === 'active') {
-        actionHtml = `
-          <button
-            type="button"
-            class="btn btn-secondary order-sell-btn"
-            data-sell-order="true"
-            data-order-id="${safeId}"
-            data-end-time="${escapeHtml(order.end_time || '')}"
-            disabled
-            style="min-width:150px;min-height:48px;font-size:15px;font-weight:800;"
-          >
-            Loading timer...
-          </button>
-        `;
-      } else if (status === 'completed') {
-        actionHtml = `
-          <span class="badge badge-success">Sold</span>
-        `;
-      } else {
-        actionHtml = `
-          <span class="badge badge-warning">${escapeHtml(status)}</span>
-        `;
-      }
-
-      return `
-        <tr>
-          <td>${productName}</td>
-          <td>Rs ${amount.toFixed(2)}</td>
-          <td>Rs ${profit.toFixed(2)}</td>
-          <td>
-            <span class="badge ${
-              status === 'completed' ? 'badge-success' : 'badge-warning'
-            }">
-              ${escapeHtml(status)}
-            </span>
-          </td>
-          <td>${escapeHtml(startTime)}</td>
-          <td>${escapeHtml(endTime)}</td>
-          <td>${actionHtml}</td>
-        </tr>
-      `;
-    }).join('');
-
-    updateOrderTimers();
-
-  } catch (error) {
-    console.error('LOAD ORDERS ERROR:', error);
-
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="7" class="loading">
-          ${escapeHtml(error.message || 'Could not load orders')}
-        </td>
-      </tr>
-    `;
-  }
-}
-
-function updateOrderTimers() {
-  const buttons = document.querySelectorAll('[data-sell-order]');
-
-  buttons.forEach((button) => {
-    if (button.dataset.selling === 'true') return;
-
-    const endTime = button.getAttribute('data-end-time');
-    const endTimestamp = new Date(endTime).getTime();
-
-    if (!endTime || !Number.isFinite(endTimestamp)) {
-      button.disabled = true;
-      button.textContent = 'Timer unavailable';
-      button.className = 'btn btn-secondary order-sell-btn';
-      return;
-    }
-
-    const remaining = Math.max(
-      0,
-      Math.ceil((endTimestamp - Date.now()) / 1000)
-    );
-
-    if (remaining > 0) {
-      const hours = Math.floor(remaining / 3600);
-      const minutes = Math.floor((remaining % 3600) / 60);
-      const seconds = remaining % 60;
-
-      const timerText =
-        `${String(hours).padStart(2, '0')}:` +
-        `${String(minutes).padStart(2, '0')}:` +
-        `${String(seconds).padStart(2, '0')}`;
-
-      button.disabled = true;
-      button.textContent = `Wait ${timerText}`;
-      button.className = 'btn btn-secondary order-sell-btn';
-
-    } else {
-      button.disabled = false;
-      button.textContent = 'SELL NOW';
-      button.className = 'btn btn-success order-sell-btn';
-    }
+function updateCountdownLabels() {
+  document.querySelectorAll('[data-order-countdown]').forEach(node => {
+    const ready = Date.now() >= new Date(node.dataset.orderCountdown).getTime();
+    node.textContent = formatRemaining(node.dataset.orderCountdown);
+    node.classList.toggle('is-ready', ready);
+    const button = node.closest('tr')?.querySelector('[data-sell-order]');
+    if (button) { button.disabled = !ready; button.classList.toggle('btn-success', ready); button.classList.toggle('btn-secondary', !ready); button.textContent = ready ? 'Sell Now' : 'Wait'; }
   });
 }
 
-async function sellOrder(orderId, button) {
-  if (isSellingOrder) return;
+function renderOrderStats(stats = {}) {
+  const host = document.getElementById('orderStats');
+  if (!host) return;
+  const completed = Number(stats.completed_today || 0);
+  const remaining = Number(stats.remaining_today ?? Math.max(0, 5 - completed));
+  host.innerHTML = `<div class="pt-order-stat"><span>Completed Today</span><strong>${completed} / 5</strong></div><div class="pt-order-stat"><span>Remaining Today</span><strong>${remaining}</strong></div><div class="pt-order-stat"><span>Active Order</span><strong>${stats.active_order ? '1 / 1' : '0 / 1'}</strong></div>`;
+}
 
-  isSellingOrder = true;
+function formatRemaining(endTime) {
+  const seconds = Math.max(0, Math.ceil((new Date(endTime).getTime() - Date.now()) / 1000));
+  if (!seconds) return 'Ready to Sell';
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+  return `${days ? `${days}d ` : ''}${hours}h ${mins}m ${secs}s`;
+}
 
-  if (button) {
-    button.disabled = true;
-    button.dataset.selling = 'true';
-    button.textContent = 'Selling...';
-  }
-
+async function loadOrders() {
+  const tbody = document.getElementById('orderTableBody');
   try {
-    const response = await apiRequest('/api/user/orders', {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'sell',
-        order_id: String(orderId)
-      })
-    });
-
+    const response = await apiRequest('/api/user/orders');
     const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(data.error || 'Order could not be sold');
-    }
-
-    if (typeof showToast === 'function') {
-      showToast('Order sold successfully. Balance updated.', 'success');
-    }
-
-    await loadOrders();
-
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not load orders');
+    renderOrderStats(data.stats || {});
+    if (!data.orders?.length) { tbody.innerHTML = '<tr><td colspan="7" class="loading">No orders found</td></tr>'; return; }
+    tbody.innerHTML = data.orders.map(order => {
+      const ready = order.status === 'active' && order.end_time && Date.now() >= new Date(order.end_time).getTime();
+      const timer = order.status === 'active' && order.end_time ? formatRemaining(order.end_time) : '-';
+      const statusClass = order.status === 'completed' ? 'badge-success' : order.status === 'active' ? 'badge-info' : 'badge-warning';
+      return `<tr><td>${escapeHtml(order.products?.name || '-')}</td><td>Rs ${Number(order.amount || 0).toLocaleString('en-PK')}</td><td>Rs ${Number(order.profit_amount || 0).toLocaleString('en-PK')}</td><td><span class="badge ${statusClass}">${escapeHtml(order.status)}</span></td><td>${order.start_time ? new Date(order.start_time).toLocaleString() : '-'}</td><td>${order.status === 'active' ? `<span class="pt-countdown ${ready ? 'is-ready' : ''}" data-order-countdown="${escapeHtml(order.end_time)}">${timer}</span>` : order.end_time ? new Date(order.end_time).toLocaleString() : '-'}</td><td>${order.status === 'active' ? `<button class="btn ${ready ? 'btn-success' : 'btn-secondary'} btn-sm" data-sell-order ${ready ? '' : 'disabled'} onclick="sellOrder('${String(order.id)}')">${ready ? 'Sell Now' : 'Wait'}</button>` : '-'}</td></tr>`;
+    }).join('');
   } catch (error) {
-    console.error('SELL ORDER ERROR:', error);
-
-    if (typeof showToast === 'function') {
-      showToast(error.message || 'Sell failed', 'error');
-    }
-
-    await loadOrders();
-
-  } finally {
-    isSellingOrder = false;
+    console.error(error);
+    tbody.innerHTML = `<tr><td colspan="7" class="loading">${escapeHtml(error.message || 'Could not load orders')}</td></tr>`;
   }
+}
+
+async function sellOrder(orderId) {
+  if (!confirm('Confirm Sell Now? Your investment and profit will be credited to your balance.')) return;
+  try {
+    const response = await apiRequest('/api/user/orders', { method: 'POST', body: JSON.stringify({ action: 'sell', order_id: String(orderId) }) });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Sell failed');
+    showToast('Order completed and balance updated', 'success');
+    await loadOrders();
+  } catch (error) { showToast(error.message || 'Sell failed', 'error'); }
 }

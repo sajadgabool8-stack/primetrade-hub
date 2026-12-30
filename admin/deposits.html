@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Manage Deposits - PrimeTrade Admin</title>
   <link rel="stylesheet" href="../css/style.css" />
+  <meta name="theme-color" content="#08152e" />
+  <link rel="manifest" href="../manifest.webmanifest" />
 </head>
 <body>
 
@@ -34,6 +36,27 @@
       </header>
 
       <div class="content">
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">New Year First Deposit Bonus</h2></div>
+          <form id="depositCampaignForm" class="form-grid">
+            <label>Campaign name<input id="campaignName" value="New Year 2027"></label>
+            <label><input id="campaignActive" type="checkbox" checked> Campaign enabled</label>
+            <label>Starts at<input id="campaignStarts" type="datetime-local" required></label>
+            <label>Ends at<input id="campaignEnds" type="datetime-local" required></label>
+            <label>Tier 1 minimum (Rs)<input id="tier1Min" type="number" min="0" value="10000"></label>
+            <label>Tier 1 maximum (Rs)<input id="tier1Max" type="number" min="0" value="100000"></label>
+            <label>Tier 1 bonus (%)<input id="tier1Pct" type="number" min="0" max="100" step="0.1" value="10"></label>
+            <label>Tier 2 minimum (Rs)<input id="tier2Min" type="number" min="0" value="100001"></label>
+            <label>Tier 2 maximum (Rs)<input id="tier2Max" type="number" min="0" value="499999"></label>
+            <label>Tier 2 bonus (%)<input id="tier2Pct" type="number" min="0" max="100" step="0.1" value="15"></label>
+            <label>Tier 3 minimum (Rs)<input id="tier3Min" type="number" min="0" value="500000"></label>
+            <label>Tier 3 maximum (Rs)<input id="tier3Max" type="number" min="0" value="1000000"></label>
+            <label>Tier 3 bonus (%)<input id="tier3Pct" type="number" min="0" max="100" step="0.1" value="20"></label>
+            <label>Maximum bonus (Rs)<input id="campaignCap" type="number" min="0" value="1000000"></label>
+            <button class="btn" type="submit">Save New Year Bonus Rules</button>
+          </form>
+          <p class="muted">Bonus is for the user's first approved deposit only. It is credited with the deposit after admin approval.</p>
+        </section>
         <div class="card">
           <div class="card-header">
             <div class="card-title">All Deposit Requests</div>
@@ -62,5 +85,6 @@
 
   <script src="../js/toast.js"></script><script src="../js/admin.js"></script>
 <script src="../js/admin-deposits.js"></script>
+  <script src="/js/pwa.js"></script>
 </body>
 </html>

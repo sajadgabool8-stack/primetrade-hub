@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Referral - PrimeTrade</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <meta name="theme-color" content="#08152e" />
+  <link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
 
@@ -64,6 +66,10 @@
             </table>
           </div>
         </div>
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">Referral Bonus Status</h2></div>
+          <div class="table-wrap"><table><thead><tr><th>Bonus</th><th>Status</th><th>Created</th><th>Paid date</th></tr></thead><tbody id="referralBonusBody"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+        </section>
       </div>
       <section class="card instructions-card"><h3>Referral Rules</h3><ul><li>Share your unique referral link with people who choose to register.</li><li>Referral eligibility and percentage are determined by the active referral settings and the applicable completed-order and deposit requirements.</li><li>Bonuses remain pending until eligibility is checked and an administrator approves them.</li><li>Only approved and paid bonuses are added to your balance. Check the status shown in your referral history.</li></ul></section>
     </main>
@@ -74,5 +80,6 @@
 <script src="/js/referrals.js"></script>
 <script src="/js/page-instructions.js"></script>
 <script src="/js/mobile-nav.js"></script>
+  <script src="/js/pwa.js"></script>
 </body>
 </html>

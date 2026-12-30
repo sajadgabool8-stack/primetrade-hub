@@ -217,68 +217,33 @@ function escapeHtml(value) {
 }
 
 async function loadDepositBonusPreview() {
-  try {
-    const amount = document.getElementById('depositAmount');
-    const box = document.getElementById('depositBonusPreview');
-
-    const [settingsResponse, profileResponse] = await Promise.all([
-      apiRequest('/api/user/settings'),
-      apiRequest('/api/user/profile')
-    ]);
-
-    const settingsData = await settingsResponse.json();
-    const profileData = await profileResponse.json();
-
-    if (!settingsResponse.ok || !profileData.success) {
-      throw new Error('Could not load deposit bonus settings');
-    }
-
-    const settings = settingsData.settings || {};
-    const profile = profileData.profile || {};
-
-    const referralPct = profile.referred_by
-      ? settingsData.referral_settings?.bonus_percent_on_deposit
-      : null;
-
-    amount.min = String(settings.min_deposit || 0);
-
-    if (settings.is_deposit_enabled === false) {
-      document.getElementById('depositBtn').disabled = true;
-
-      if (box) {
-        box.textContent =
-          'Deposits are currently disabled by the administrator.';
-      }
-
+  const amountInput = document.getElementById('depositAmount');
+  const box = document.getElementById('depositBonusPreview');
+  if (!amountInput || !box) return;
+  let timer = null;
+  const refresh = async () => {
+    const amount = Number(amountInput.value || 0);
+    if (!amount) {
+      box.textContent = 'Enter a deposit amount to see your estimated New Year bonus. Bonus is credited only after admin approval.';
       return;
     }
-
-    const pct = Number(
-      profile.deposit_bonus_percent_override ??
-      referralPct ??
-      settings.default_deposit_bonus_percent ??
-      0
-    );
-
-    const update = () => {
-      const value = Number(amount.value || 0);
-      const bonus = value * pct / 100;
-
-      if (box) {
-        box.textContent =
-          `Current estimated bonus: ${pct}% · ` +
-          `Bonus on this amount: Rs ${bonus.toFixed(2)} · ` +
-          `Estimated total credit after approval: Rs ${(value + bonus).toFixed(2)}. ` +
-          `Final bonus is confirmed by admin when the deposit is approved.`;
-      }
-    };
-
-    amount.addEventListener('input', update);
-    update();
-
-  } catch (error) {
-    console.debug('Deposit bonus preview:', error);
-  }
+    try {
+      const response = await apiRequest('/api/user/deposit-bonus-preview?amount=' + encodeURIComponent(amount));
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Bonus preview unavailable');
+      box.innerHTML = `<strong>${escapeHtml(data.campaign_name)}</strong><br>` +
+        `Bonus rate: ${Number(data.percent).toFixed(2)}% · Bonus: Rs ${Number(data.bonus_amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}<br>` +
+        `Estimated total after admin approval: <strong>Rs ${Number(data.total_after_approval).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>` +
+        (data.reason ? `<br><small>${escapeHtml(data.reason)}</small>` : '<br><small>First approved deposit campaign. Final eligibility is rechecked securely by the server when admin approves.</small>');
+    } catch (error) {
+      box.textContent = error.message || 'Bonus preview unavailable.';
+    }
+  };
+  amountInput.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 250);
+  });
+  await refresh();
 }
 
 async function loadDepositHistory() {

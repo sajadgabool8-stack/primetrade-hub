@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard - PrimeTrade</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <meta name="theme-color" content="#08152e" />
+  <link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
 
@@ -64,6 +66,10 @@
         </div>
 
         <div class="card">
+          <div class="card-header"><div class="card-title">My Rewards & Bonuses</div></div>
+          <div class="table-wrap"><table><thead><tr><th>Reward</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody id="rewardLedger"><tr><td colspan="4">Loading rewards…</td></tr></tbody></table></div>
+        </div>
+        <div class="card">
           <div class="card-header">
             <div class="card-title">Recent Orders</div>
             <a href="/orders.html" class="btn">View All</a>
@@ -99,5 +105,6 @@
 
 <script src="/js/page-instructions.js"></script>
 <script src="/js/mobile-nav.js"></script>
+  <script src="/js/pwa.js"></script>
 </body>
 </html>

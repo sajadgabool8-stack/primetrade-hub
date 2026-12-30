@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAdmin()) return;
   document.getElementById('adminEmail').textContent = getUser().email || 'Admin';
   document.getElementById('logoutBtn').addEventListener('click', logout);
+  document.getElementById('depositCampaignForm')?.addEventListener('submit', saveDepositCampaign);
   await loadDeposits();
 });
 
@@ -10,6 +11,7 @@ async function loadDeposits() {
   try {
     const res = await adminRequest('/api/admin/deposits');
     const data = await res.json();
+    if (data.campaign) fillDepositCampaign(data.campaign);
     if (!data.success || !data.deposits || data.deposits.length === 0) {
       tbody.innerHTML = '<tr><td colspan="8" class="loading">No deposit requests found</td></tr>';
       return;
@@ -75,4 +77,35 @@ async function rejectDeposit(id) {
   } catch (e) {
     showToast(e.message,'error');
   }
+}
+function toLocalInputValue(value) {
+  const d = value ? new Date(value) : new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0,16);
+}
+function fillDepositCampaign(c) {
+  const map = {
+    campaignName:c.campaign_name, campaignStarts:toLocalInputValue(c.starts_at), campaignEnds:toLocalInputValue(c.ends_at),
+    tier1Min:c.tier1_min,tier1Max:c.tier1_max,tier1Pct:c.tier1_percent,
+    tier2Min:c.tier2_min,tier2Max:c.tier2_max,tier2Pct:c.tier2_percent,
+    tier3Min:c.tier3_min,tier3Max:c.tier3_max,tier3Pct:c.tier3_percent,campaignCap:c.max_bonus_amount
+  };
+  Object.entries(map).forEach(([id,v])=>{const el=document.getElementById(id);if(el&&v!==undefined)el.value=v;});
+  const active=document.getElementById('campaignActive');if(active)active.checked=!!c.is_active;
+}
+async function saveDepositCampaign(e) {
+  e.preventDefault();
+  const val=id=>document.getElementById(id)?.value;
+  const body={
+    action:'update_campaign',campaign_name:val('campaignName'),is_active:document.getElementById('campaignActive').checked,
+    starts_at:new Date(val('campaignStarts')).toISOString(),ends_at:new Date(val('campaignEnds')).toISOString(),
+    tier1_min:+val('tier1Min'),tier1_max:+val('tier1Max'),tier1_percent:+val('tier1Pct'),
+    tier2_min:+val('tier2Min'),tier2_max:+val('tier2Max'),tier2_percent:+val('tier2Pct'),
+    tier3_min:+val('tier3Min'),tier3_max:+val('tier3Max'),tier3_percent:+val('tier3Pct'),max_bonus_amount:+val('campaignCap')
+  };
+  try {
+    const res=await adminRequest('/api/admin/deposits',{method:'POST',body:JSON.stringify(body)});
+    const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'Could not save campaign');
+    showToast('New Year bonus rules saved','success');fillDepositCampaign(data.campaign);
+  } catch(err){showToast(err.message||'Save failed','error');}
 }
