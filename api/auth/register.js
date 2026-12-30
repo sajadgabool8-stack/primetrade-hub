@@ -1,5 +1,10 @@
 const { supabase, supabaseAdmin } = require('../../lib/supabase');
-const { sendJson, handleError, parseJsonBody, generateUniqueReferralCode } = require('../../lib/helpers');
+const {
+  sendJson,
+  handleError,
+  parseJsonBody,
+  generateUniqueReferralCode
+} = require('../../lib/helpers');
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -11,7 +16,7 @@ module.exports = async (req, res) => {
   }
 
   if (req.method !== 'POST') {
-    return sendJson(res, 405, { error: 'Method not allowed' });
+    return sendJson(res, 405, { success: false, error: 'Method not allowed' });
   }
 
   try {
@@ -21,22 +26,33 @@ module.exports = async (req, res) => {
     const password = body.password;
     const fullName = String(body.full_name || '').trim();
     const whatsappNumber = String(body.whatsapp_number || '').trim();
-    const requestedReferral = String(body.referred_by || body.referral_code || '').trim().toUpperCase();
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password || !fullName) {
+    const requestedReferral = String(
+      body.referred_by || body.referral_code || ''
+    ).trim().toUpperCase();
+
+    if (
+      !email ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      !password ||
+      !fullName
+    ) {
       return sendJson(res, 400, {
+        success: false,
         error: 'A valid email, full name and password are required'
       });
     }
 
     if (typeof password !== 'string' || password.length < 8) {
       return sendJson(res, 400, {
+        success: false,
         error: 'Password must be at least 8 characters'
       });
     }
 
     const client = supabaseAdmin || supabase;
 
+    // Create authentication account
     const { data: authData, error: authError } = await client.auth.signUp({
       email,
       password,
@@ -56,25 +72,49 @@ module.exports = async (req, res) => {
       });
     }
 
-    const referralCode = await generateUniqueReferralCode();
-    let referredBy = null;
+    const userId = authData.user.id;
+
+    // Find the referrer, if a referral code was supplied
+    let referrer = null;
+
     if (requestedReferral) {
-      const { data: referrer, error: refError } = await client.from('profiles').select('id, referral_code').eq('referral_code', requestedReferral).maybeSingle();
-      if (refError) throw refError;
-      if (referrer && referrer.id !== authData.user.id) referredBy = referrer.referral_code;
+      const { data, error } = await client
+        .from('profiles')
+        .select('id, referral_code')
+        .eq('referral_code', requestedReferral)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (data && data.id !== userId) {
+        referrer = data;
+      }
     }
 
-    const { data: existingProfile } = await client
+    // Check whether Supabase auth trigger already created the profile
+    const { data: existingProfile, error: profileLookupError } = await client
       .from('profiles')
-      .select('id')
-      .eq('id', authData.user.id)
+      .select('id, referral_code, referred_by')
+      .eq('id', userId)
       .maybeSingle();
 
+    if (profileLookupError) throw profileLookupError;
+
+    let referralCode = existingProfile?.referral_code;
+
+    if (!referralCode) {
+      referralCode = await generateUniqueReferralCode();
+    }
+
+    // Preserve an existing referral attribution; never overwrite it
+    const referredBy = existingProfile?.referred_by ||
+      (referrer ? referrer.referral_code : null);
+
     if (!existingProfile) {
-      const { error: profileError } = await client
+      const { error } = await client
         .from('profiles')
         .insert({
-          id: authData.user.id,
+          id: userId,
           email,
           full_name: fullName,
           whatsapp_number: whatsappNumber,
@@ -86,12 +126,55 @@ module.exports = async (req, res) => {
           held_balance: 0
         });
 
-      if (profileError) throw profileError;
-      if (referredBy) {
-        const { data: referrer } = await client.from('profiles').select('id').eq('referral_code', referredBy).maybeSingle();
-        if (referrer) {
-          const { error: referralError } = await client.from('referrals').insert({ referrer_id: referrer.id, referred_id: authData.user.id, status: 'registered' });
-          if (referralError && referralError.code !== '23505') throw referralError;
+      if (error) throw error;
+    } else {
+      const updates = {};
+
+      if (!existingProfile.referral_code) {
+        updates.referral_code = referralCode;
+      }
+
+      if (!existingProfile.referred_by && referrer) {
+        updates.referred_by = referrer.referral_code;
+      }
+
+      if (fullName) updates.full_name = fullName;
+      if (whatsappNumber) updates.whatsapp_number = whatsappNumber;
+
+      if (Object.keys(updates).length) {
+        updates.updated_at = new Date().toISOString();
+
+        const { error } = await client
+          .from('profiles')
+          .update(updates)
+          .eq('id', userId);
+
+        if (error) throw error;
+      }
+    }
+
+    // Create referral record even if profile was created by an auth trigger
+    if (referrer && referredBy === referrer.referral_code) {
+      const { data: existingReferral, error: referralLookupError } =
+        await client
+          .from('referrals')
+          .select('id')
+          .eq('referred_id', userId)
+          .maybeSingle();
+
+      if (referralLookupError) throw referralLookupError;
+
+      if (!existingReferral) {
+        const { error: referralInsertError } = await client
+          .from('referrals')
+          .insert({
+            referrer_id: referrer.id,
+            referred_id: userId,
+            status: 'registered'
+          });
+
+        if (referralInsertError && referralInsertError.code !== '23505') {
+          throw referralInsertError;
         }
       }
     }
@@ -99,9 +182,12 @@ module.exports = async (req, res) => {
     return sendJson(res, 201, {
       success: true,
       message: 'Registration successful',
+      referral_attached: Boolean(referrer && referredBy === referrer.referral_code),
       user: authData.user
     });
+
   } catch (error) {
+    console.error('REGISTRATION API ERROR:', error);
     return handleError(res, error);
   }
 };
