@@ -1,4 +1,5 @@
 const { supabase, supabaseAdmin } = require('../../lib/supabase');
+
 const {
   sendJson,
   handleError,
@@ -16,7 +17,10 @@ module.exports = async (req, res) => {
   }
 
   if (req.method !== 'POST') {
-    return sendJson(res, 405, { error: 'Method not allowed' });
+    return sendJson(res, 405, {
+      success: false,
+      error: 'Method not allowed'
+    });
   }
 
   try {
@@ -28,7 +32,10 @@ module.exports = async (req, res) => {
     const whatsappNumber = String(body.whatsapp_number || '').trim();
 
     const requestedReferral = String(
-      body.referral_code || body.referred_by || body.ref || ''
+      body.referral_code ||
+      body.referred_by ||
+      body.ref ||
+      ''
     ).trim().toUpperCase();
 
     if (
@@ -38,23 +45,27 @@ module.exports = async (req, res) => {
       !fullName
     ) {
       return sendJson(res, 400, {
-        error: 'A valid email, full name and password are required'
+        success: false,
+        error: 'Valid email, full name and password are required'
       });
     }
 
     if (typeof password !== 'string' || password.length < 8) {
       return sendJson(res, 400, {
+        success: false,
         error: 'Password must be at least 8 characters'
       });
     }
 
-    const client = supabaseAdmin || supabase;
+    if (!supabaseAdmin) {
+      throw new Error('Supabase admin client is not configured');
+    }
 
-    // Validate referral code before creating the account
+    // Find referrer before creating the new account
     let referrer = null;
 
     if (requestedReferral) {
-      const { data, error } = await client
+      const { data, error } = await supabaseAdmin
         .from('profiles')
         .select('id, referral_code')
         .eq('referral_code', requestedReferral)
@@ -62,12 +73,14 @@ module.exports = async (req, res) => {
 
       if (error) throw error;
 
-      if (data) referrer = data;
+      if (data) {
+        referrer = data;
+      }
     }
 
-    // Create authentication account
+    // Create authentication account using the public Supabase client
     const { data: authData, error: authError } =
-      await client.auth.signUp({
+      await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -82,7 +95,7 @@ module.exports = async (req, res) => {
     if (!authData || !authData.user) {
       return sendJson(res, 200, {
         success: true,
-        message: 'Registration successful. Please verify your email.'
+        message: 'Registration submitted. Please verify your email.'
       });
     }
 
@@ -92,9 +105,9 @@ module.exports = async (req, res) => {
       referrer = null;
     }
 
-    // Check whether an auth trigger already created the profile
+    // Check if an Auth trigger already created the profile
     const { data: existingProfile, error: profileLookupError } =
-      await client
+      await supabaseAdmin
         .from('profiles')
         .select('id, referral_code, referred_by')
         .eq('id', userId)
@@ -108,13 +121,13 @@ module.exports = async (req, res) => {
       referralCode = await generateUniqueReferralCode();
     }
 
-    // IMPORTANT: referred_by stores the referrer's UUID,
-    // not their referral code.
-    const referredBy = existingProfile?.referred_by ||
+    // referred_by is a UUID, not a referral code
+    const referredBy =
+      existingProfile?.referred_by ||
       (referrer ? referrer.id : null);
 
     if (!existingProfile) {
-      const { error } = await client
+      const { error } = await supabaseAdmin
         .from('profiles')
         .insert({
           id: userId,
@@ -141,13 +154,18 @@ module.exports = async (req, res) => {
         updates.referred_by = referrer.id;
       }
 
-      if (fullName) updates.full_name = fullName;
-      if (whatsappNumber) updates.whatsapp_number = whatsappNumber;
+      if (fullName) {
+        updates.full_name = fullName;
+      }
+
+      if (whatsappNumber) {
+        updates.whatsapp_number = whatsappNumber;
+      }
 
       if (Object.keys(updates).length > 0) {
         updates.updated_at = new Date().toISOString();
 
-        const { error } = await client
+        const { error } = await supabaseAdmin
           .from('profiles')
           .update(updates)
           .eq('id', userId);
@@ -156,10 +174,10 @@ module.exports = async (req, res) => {
       }
     }
 
-    // Create referral record even when auth trigger created the profile
+    // Create referral record even if the profile already existed
     if (referrer) {
       const { data: existingReferral, error: referralLookupError } =
-        await client
+        await supabaseAdmin
           .from('referrals')
           .select('id')
           .eq('referred_id', userId)
@@ -168,16 +186,23 @@ module.exports = async (req, res) => {
       if (referralLookupError) throw referralLookupError;
 
       if (!existingReferral) {
-        const { error } = await client
-          .from('referrals')
-          .insert({
-            referrer_id: referrer.id,
-            referred_id: userId,
-            status: 'registered'
-          });
+        const { error: referralInsertError } =
+          await supabaseAdmin
+            .from('referrals')
+            .insert({
+              user_id: referrer.id,
+              referrer_id: referrer.id,
+              referred_id: userId,
+              referred_user_id: userId,
+              referral_code: requestedReferral,
+              referred_email: email
+            });
 
-        if (error && error.code !== '23505') {
-          throw error;
+        if (
+          referralInsertError &&
+          referralInsertError.code !== '23505'
+        ) {
+          throw referralInsertError;
         }
       }
     }
@@ -196,7 +221,8 @@ module.exports = async (req, res) => {
       success: false,
       error: 'Registration failed',
       detail: error?.message || String(error),
-      code: error?.code || null
+      code: error?.code || null,
+      hint: error?.hint || null
     });
   }
 };
