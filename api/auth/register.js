@@ -16,7 +16,7 @@ module.exports = async (req, res) => {
   }
 
   if (req.method !== 'POST') {
-    return sendJson(res, 405, { success: false, error: 'Method not allowed' });
+    return sendJson(res, 405, { error: 'Method not allowed' });
   }
 
   try {
@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
     const whatsappNumber = String(body.whatsapp_number || '').trim();
 
     const requestedReferral = String(
-      body.referred_by || body.referral_code || ''
+      body.referral_code || body.referred_by || body.ref || ''
     ).trim().toUpperCase();
 
     if (
@@ -38,43 +38,19 @@ module.exports = async (req, res) => {
       !fullName
     ) {
       return sendJson(res, 400, {
-        success: false,
         error: 'A valid email, full name and password are required'
       });
     }
 
     if (typeof password !== 'string' || password.length < 8) {
       return sendJson(res, 400, {
-        success: false,
         error: 'Password must be at least 8 characters'
       });
     }
 
     const client = supabaseAdmin || supabase;
 
-    // Create authentication account
-    const { data: authData, error: authError } = await client.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName
-        }
-      }
-    });
-
-    if (authError) throw authError;
-
-    if (!authData?.user) {
-      return sendJson(res, 200, {
-        success: true,
-        message: 'Registration successful. Please verify your email.'
-      });
-    }
-
-    const userId = authData.user.id;
-
-    // Find the referrer, if a referral code was supplied
+    // Validate referral code before creating the account
     let referrer = null;
 
     if (requestedReferral) {
@@ -86,17 +62,43 @@ module.exports = async (req, res) => {
 
       if (error) throw error;
 
-      if (data && data.id !== userId) {
-        referrer = data;
-      }
+      if (data) referrer = data;
     }
 
-    // Check whether Supabase auth trigger already created the profile
-    const { data: existingProfile, error: profileLookupError } = await client
-      .from('profiles')
-      .select('id, referral_code, referred_by')
-      .eq('id', userId)
-      .maybeSingle();
+    // Create authentication account
+    const { data: authData, error: authError } =
+      await client.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: fullName
+          }
+        }
+      });
+
+    if (authError) throw authError;
+
+    if (!authData || !authData.user) {
+      return sendJson(res, 200, {
+        success: true,
+        message: 'Registration successful. Please verify your email.'
+      });
+    }
+
+    const userId = authData.user.id;
+
+    if (referrer && referrer.id === userId) {
+      referrer = null;
+    }
+
+    // Check whether an auth trigger already created the profile
+    const { data: existingProfile, error: profileLookupError } =
+      await client
+        .from('profiles')
+        .select('id, referral_code, referred_by')
+        .eq('id', userId)
+        .maybeSingle();
 
     if (profileLookupError) throw profileLookupError;
 
@@ -106,9 +108,10 @@ module.exports = async (req, res) => {
       referralCode = await generateUniqueReferralCode();
     }
 
-    // Preserve an existing referral attribution; never overwrite it
+    // IMPORTANT: referred_by stores the referrer's UUID,
+    // not their referral code.
     const referredBy = existingProfile?.referred_by ||
-      (referrer ? referrer.referral_code : null);
+      (referrer ? referrer.id : null);
 
     if (!existingProfile) {
       const { error } = await client
@@ -135,13 +138,13 @@ module.exports = async (req, res) => {
       }
 
       if (!existingProfile.referred_by && referrer) {
-        updates.referred_by = referrer.referral_code;
+        updates.referred_by = referrer.id;
       }
 
       if (fullName) updates.full_name = fullName;
       if (whatsappNumber) updates.whatsapp_number = whatsappNumber;
 
-      if (Object.keys(updates).length) {
+      if (Object.keys(updates).length > 0) {
         updates.updated_at = new Date().toISOString();
 
         const { error } = await client
@@ -153,8 +156,8 @@ module.exports = async (req, res) => {
       }
     }
 
-    // Create referral record even if profile was created by an auth trigger
-    if (referrer && referredBy === referrer.referral_code) {
+    // Create referral record even when auth trigger created the profile
+    if (referrer) {
       const { data: existingReferral, error: referralLookupError } =
         await client
           .from('referrals')
@@ -165,7 +168,7 @@ module.exports = async (req, res) => {
       if (referralLookupError) throw referralLookupError;
 
       if (!existingReferral) {
-        const { error: referralInsertError } = await client
+        const { error } = await client
           .from('referrals')
           .insert({
             referrer_id: referrer.id,
@@ -173,27 +176,27 @@ module.exports = async (req, res) => {
             status: 'registered'
           });
 
-        if (referralInsertError && referralInsertError.code !== '23505') {
-          throw referralInsertError;
+        if (error && error.code !== '23505') {
+          throw error;
         }
       }
     }
 
     return sendJson(res, 201, {
       success: true,
-      message: 'Registration successful',
-      referral_attached: Boolean(referrer && referredBy === referrer.referral_code),
+      message: 'Registration successful. Please verify your email.',
+      referral_attached: Boolean(referrer),
       user: authData.user
     });
 
   } catch (error) {
-  console.error('REGISTRATION API ERROR:', error);
+    console.error('REGISTRATION API ERROR:', error);
 
-  return sendJson(res, 500, {
-    success: false,
-    error: 'Registration Error',
-    detail: error?.message || String(error),
-    code: error?.code || null,
-    hint: error?.hint || null
-  });
-}
+    return sendJson(res, 500, {
+      success: false,
+      error: 'Registration failed',
+      detail: error?.message || String(error),
+      code: error?.code || null
+    });
+  }
+};
