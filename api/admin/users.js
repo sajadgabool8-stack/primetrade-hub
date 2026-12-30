@@ -83,5 +83,15 @@ module.exports = async (req, res) => {
       return sendJson(res, 200, { success: true, user: data });
     }
     return sendJson(res, 405, { error: 'Method not allowed' });
-  } catch (error) { return handleError(res, error); }
+  } catch (error) {
+  console.error('ADMIN USERS API ERROR:', error);
+
+  return sendJson(res, 500, {
+    success: false,
+    error: 'Admin User Details Error',
+    detail: error?.message || String(error),
+    code: error?.code || null,
+    hint: error?.hint || null
+  });
+}
 };
