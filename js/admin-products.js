@@ -1,84 +1,234 @@
 document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAdmin()) return;
-  document.getElementById('adminEmail').textContent = getUser().email || 'Admin';
-  document.getElementById('logoutBtn').addEventListener('click', logout);
+
+  const email = document.getElementById('adminEmail');
+  if (email) email.textContent = getUser().email || 'Admin';
+
+  document.getElementById('logoutBtn')?.addEventListener('click', logout);
+
   await loadAdminProducts();
 
-  document.getElementById('addProductForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
+  const form = document.getElementById('addProductForm');
+
+  form?.addEventListener('submit', async event => {
+    event.preventDefault();
+
     const name = document.getElementById('pName').value.trim();
-    const price = parseFloat(document.getElementById('pPrice').value);
-    const profit = parseFloat(document.getElementById('pProfit').value);
-    const duration = parseInt(document.getElementById('pDuration').value);
+    const price = Number(document.getElementById('pPrice').value);
+    const profit = Number(document.getElementById('pProfit').value);
+    const duration = Number(document.getElementById('pDuration').value);
     const image_url = document.getElementById('pImage').value.trim();
     const description = document.getElementById('pDesc').value.trim();
+
     const msg = document.getElementById('productMessage');
     const btn = document.getElementById('addProductBtn');
+    const editId = form.dataset.editId || null;
 
     msg.textContent = '';
     msg.className = 'alert';
+
     btn.disabled = true;
-    btn.textContent = 'Adding...';
+    btn.textContent = 'Saving...';
 
     try {
       const res = await adminRequest('/api/admin/products', {
         method: 'POST',
-        body: JSON.stringify({ id: document.getElementById('addProductForm').dataset.editId || undefined, name, price, profit_percent: profit, duration_minutes: duration * 60, image_url, description })
+        body: JSON.stringify({
+          id: editId || undefined,
+          name,
+          price,
+          profit_percent: profit,
+          duration_minutes: duration * 60,
+          image_url,
+          description
+        })
       });
+
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Failed to add product');
-      msg.textContent = document.getElementById('addProductForm').dataset.editId ? 'Product updated successfully.' : 'Product added successfully!';
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Could not save product');
+      }
+
+      msg.textContent = editId
+        ? 'Product updated successfully.'
+        : 'Product added successfully.';
+
       msg.classList.add('alert-success');
-      e.target.reset(); delete e.target.dataset.editId; document.getElementById('addProductBtn').textContent='Save package';
+
+      form.reset();
+      delete form.dataset.editId;
+      btn.textContent = 'Add Product';
+
       await loadAdminProducts();
-    } catch (err) {
-      msg.textContent = '❌ ' + err.message;
+
+    } catch (error) {
+      msg.textContent = error.message;
       msg.classList.add('alert-error');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Add Product';
+      btn.textContent = form.dataset.editId
+        ? 'Update Product'
+        : 'Add Product';
     }
   });
 });
 
 async function loadAdminProducts() {
   const tbody = document.getElementById('productTableBody');
+
+  if (!tbody) return;
+
   try {
+    tbody.innerHTML =
+      '<tr><td colspan="5">Loading products...</td></tr>';
+
     const res = await adminRequest('/api/admin/products');
     const data = await res.json();
-    if (!data.success || !data.products || data.products.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="loading">No products found</td></tr>';
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Could not load products');
+    }
+
+    const products = data.products || [];
+
+    if (!products.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="5">No products found.</td></tr>';
       return;
     }
-    tbody.innerHTML = data.products.map(p => `
-      <tr>
-        <td>${escapeHtml(p.name || '-')}</td>
-        <td>Rs ${p.price || 0}</td>
-        <td>${p.profit_percent || 0}%</td>
-        <td>${Math.ceil((p.duration_minutes || 0) / 60) || 0}h</td>
-        <td><button class="btn btn-secondary" type="button" data-product-edit="${escapeHtml(p.id)}">Edit</button> <button class="btn btn-danger" type="button" data-product-deactivate="${escapeHtml(p.id)}">Deactivate</button></td>
-      </tr>
-    `).join('');
-    tbody.querySelectorAll('[data-product-edit]').forEach(b => b.addEventListener('click', () => editProduct(b.dataset.productEdit)));
-    tbody.querySelectorAll('[data-product-deactivate]').forEach(b => b.addEventListener('click', () => deleteProduct(b.dataset.productDeactivate)));
-  } catch (err) {
-    console.error(err);
-    tbody.innerHTML = '<tr><td colspan="5" class="loading">Failed to load products</td></tr>';
+
+    tbody.innerHTML = products.map(product => {
+      const active = product.is_active === true;
+
+      return `
+        <tr>
+          <td>${escapeHtml(product.name || '-')}</td>
+          <td>Rs ${Number(product.price || 0).toLocaleString()}</td>
+          <td>${Number(product.profit_percent || 0)}%</td>
+          <td>${Math.ceil(Number(product.duration_minutes || 0) / 60)}h</td>
+          <td>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <span class="badge ${active ? 'badge-success' : 'badge-error'}">
+                ${active ? 'Active' : 'Inactive'}
+              </span>
+
+              <button class="btn btn-secondary"
+                type="button"
+                data-product-edit="${escapeHtml(product.id)}">
+                Edit
+              </button>
+
+              <button class="btn ${active ? 'btn-danger' : 'btn-secondary'}"
+                type="button"
+                data-product-toggle="${escapeHtml(product.id)}"
+                data-active="${active}">
+                ${active ? 'Deactivate' : 'Activate'}
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+  } catch (error) {
+    console.error('Product loading error:', error);
+
+    tbody.innerHTML =
+      `<tr><td colspan="5">${escapeHtml(error.message)}</td></tr>`;
   }
 }
 
-async function deleteProduct(id) {
-  if (!confirm('❌ Delete this product?')) return;
+document.addEventListener('click', async event => {
+  const editButton = event.target.closest('[data-product-edit]');
+  const toggleButton = event.target.closest('[data-product-toggle]');
+
+  if (editButton) {
+    await editProduct(editButton.dataset.productEdit);
+  }
+
+  if (toggleButton) {
+    const id = toggleButton.dataset.productToggle;
+    const currentlyActive = toggleButton.dataset.active === 'true';
+    await toggleProduct(id, !currentlyActive);
+  }
+});
+
+async function toggleProduct(id, newStatus) {
+  const actionText = newStatus ? 'activate' : 'deactivate';
+
+  if (!confirm(`Are you sure you want to ${actionText} this product?`)) {
+    return;
+  }
+
   try {
     const res = await adminRequest('/api/admin/products', {
       method: 'POST',
-      body: JSON.stringify({ id, action: 'delete' })
+      body: JSON.stringify({
+        id,
+        action: 'toggle',
+        is_active: newStatus
+      })
     });
+
     const data = await res.json();
-    if (!data.success) throw new Error(data.error);
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Could not update product status');
+    }
+
+    showToast(
+      newStatus ? 'Product activated successfully.' :
+        'Product deactivated successfully.',
+      'success'
+    );
+
     await loadAdminProducts();
-  } catch (e) {
-    showToast(e.message,'error');
+
+  } catch (error) {
+    showToast(error.message, 'error');
   }
 }
-async function editProduct(id){try{const r=await adminRequest('/api/admin/products');const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not load products');const p=(d.products||[]).find(x=>String(x.id)===String(id));if(!p)throw new Error('Product not found');const f=document.getElementById('addProductForm');f.dataset.editId=p.id;document.getElementById('pName').value=p.name||'';document.getElementById('pPrice').value=p.price||'';document.getElementById('pProfit').value=p.profit_percent||0;document.getElementById('pDuration').value=Math.max(1,Math.ceil(Number(p.duration_minutes||60)/60));document.getElementById('pImage').value=p.image_url||'';document.getElementById('pDesc').value=p.description||'';document.getElementById('addProductBtn').textContent='Update Product';f.scrollIntoView({behavior:'smooth'});}catch(e){showToast(e.message,'error');}}
+
+async function editProduct(id) {
+  try {
+    const response = await adminRequest('/api/admin/products');
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Could not load products');
+    }
+
+    const product = (data.products || []).find(
+      item => String(item.id) === String(id)
+    );
+
+    if (!product) throw new Error('Product not found');
+
+    const form = document.getElementById('addProductForm');
+
+    form.dataset.editId = product.id;
+
+    document.getElementById('pName').value = product.name || '';
+    document.getElementById('pPrice').value = product.price || '';
+    document.getElementById('pProfit').value = product.profit_percent || 0;
+
+    document.getElementById('pDuration').value = Math.max(
+      1,
+      Math.ceil(Number(product.duration_minutes || 60) / 60)
+    );
+
+    document.getElementById('pImage').value = product.image_url || '';
+    document.getElementById('pDesc').value = product.description || '';
+
+    document.getElementById('addProductBtn').textContent = 'Update Product';
+
+    form.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    });
+
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}

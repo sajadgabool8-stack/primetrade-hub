@@ -33,6 +33,42 @@ module.exports = async (req, res) => {
     if (req.method === 'POST') {
       const body = await parseJsonBody(req);
 
+      // Activate / deactivate
+      if (body.action === 'toggle' && body.id) {
+        if (typeof body.is_active !== 'boolean') {
+          return sendJson(res, 400, {
+            error: 'Valid account status is required'
+          });
+        }
+
+        const { data, error } = await supabaseAdmin
+          .from('payment_accounts')
+          .update({
+            is_active: body.is_active,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', body.id)
+          .select('*')
+          .single();
+
+        if (error) throw error;
+
+        await supabaseAdmin.from('admin_audit_logs').insert({
+          admin_id: auth.user.id,
+          action: 'payment_account_status_changed',
+          details: {
+            account_id: data.id,
+            is_active: data.is_active
+          }
+        });
+
+        return sendJson(res, 200, {
+          success: true,
+          account: data
+        });
+      }
+
+      // Reset daily limit
       if (body.action === 'reset_limit' && body.id) {
         const { data, error } = await supabaseAdmin
           .from('payment_accounts')
@@ -68,6 +104,22 @@ module.exports = async (req, res) => {
         });
       }
 
+      const bonusPercent = Number(body.bonus_percent || 0);
+      const dailyLimit = Number(body.daily_limit || 0);
+
+      if (!Number.isFinite(bonusPercent) ||
+          bonusPercent < 0 || bonusPercent > 100) {
+        return sendJson(res, 400, {
+          error: 'Invalid bonus percentage'
+        });
+      }
+
+      if (!Number.isFinite(dailyLimit) || dailyLimit < 0) {
+        return sendJson(res, 400, {
+          error: 'Invalid daily limit'
+        });
+      }
+
       const payload = {
         method,
         account_title: title,
@@ -78,12 +130,9 @@ module.exports = async (req, res) => {
         network: body.network || null,
         usdt_address: body.usdt_address || null,
         qr_code: body.qr_code || null,
-        bonus_percent: Math.max(
-          0,
-          Math.min(100, Number(body.bonus_percent || 0))
-        ),
+        bonus_percent: bonusPercent,
         instructions: body.instructions || null,
-        daily_limit: Math.max(0, Number(body.daily_limit || 0)),
+        daily_limit: dailyLimit,
         available_from: body.available_from || null,
         available_until: body.available_until || null,
         is_active: body.is_active ?? true,

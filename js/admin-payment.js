@@ -1,51 +1,56 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('paymentForm');
-  const message = document.getElementById('message');
-  const paymentBtn = document.getElementById('paymentBtn');
-  const accountsBody = document.getElementById('paymentAccountsBody');
-  const qrInput = document.getElementById('qrImage');
-  const qrPreview = document.getElementById('qrPreview');
-  const qrCode = document.getElementById('qrCode');
-  const removeQrBtn = document.getElementById('removeQrBtn');
-  const cancelEditBtn = document.getElementById('cancelEditBtn');
-
-  let editingId = null;
-  let removeExistingQr = false;
+  if (!requireAdmin()) return;
 
   const $ = id => document.getElementById(id);
 
-  function alertMessage(text, type = 'info') {
+  const form = $('paymentForm');
+  const message = $('message');
+  const paymentBtn = $('paymentBtn');
+  const accountsBody = $('paymentAccountsBody');
+  const qrInput = $('qrImage');
+  const qrPreview = $('qrPreview');
+  const qrCode = $('qrCode');
+  const cancelEditBtn = $('cancelEditBtn');
+
+  let editingId = null;
+  let removeExistingQr = false;
+  let accountsCache = [];
+
+  if ($('adminEmail')) {
+    $('adminEmail').textContent = getUser().email || 'Admin';
+  }
+
+  $('logoutBtn')?.addEventListener('click', logout);
+
+  function showMessage(text, type = 'info') {
+    if (!message) return;
     message.textContent = text;
-    message.className = `alert ${type}`;
+    message.className = 'alert ' + (
+      type === 'success' ? 'alert-success' :
+      type === 'error' ? 'alert-error' : ''
+    );
   }
 
   function clearMessage() {
+    if (!message) return;
     message.textContent = '';
     message.className = 'alert';
   }
 
   async function api(url, options = {}) {
-    const response = await fetch(url, {
-      credentials: 'include',
-      ...options,
-      headers: {
-        ...(options.body instanceof FormData
-          ? {}
-          : { 'Content-Type': 'application/json' }),
-        ...(options.headers || {})
-      }
-    });
+    const response = await adminRequest(url, options);
+    const result = await response.json().catch(() => ({}));
 
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok || data.success === false) {
-      throw new Error(data.error || 'Request failed');
+    if (!response.ok || result.success === false) {
+      throw new Error(result.error || `Request failed (${response.status})`);
     }
 
-    return data;
+    return result;
   }
 
-  function showQrPreview(src) {
+  function preview(src) {
+    if (!qrPreview) return;
+
     if (!src) {
       qrPreview.removeAttribute('src');
       qrPreview.style.display = 'none';
@@ -62,58 +67,53 @@ document.addEventListener('DOMContentLoaded', () => {
     removeExistingQr = false;
     qrCode.value = '';
     qrInput.value = '';
-    showQrPreview('');
+    preview('');
     paymentBtn.textContent = 'Save account';
-    cancelEditBtn.hidden = true;
+    if (cancelEditBtn) cancelEditBtn.hidden = true;
     clearMessage();
   }
 
-  qrInput.addEventListener('change', () => {
+  qrInput?.addEventListener('change', () => {
     const file = qrInput.files[0];
-
     if (!file) return;
 
-    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
-
-    if (!allowed.includes(file.type)) {
-      alertMessage('Only JPG, PNG or WEBP images are allowed.', 'error');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      showMessage('Only JPG, PNG and WEBP images are allowed.', 'error');
       qrInput.value = '';
       return;
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      alertMessage('QR image must be 2 MB or smaller.', 'error');
+      showMessage('QR image must be 2 MB or smaller.', 'error');
       qrInput.value = '';
       return;
     }
 
     removeExistingQr = false;
-    showQrPreview(URL.createObjectURL(file));
+    preview(URL.createObjectURL(file));
     clearMessage();
   });
 
-  removeQrBtn.addEventListener('click', () => {
+  $('removeQrBtn')?.addEventListener('click', () => {
     qrInput.value = '';
     qrCode.value = '';
     removeExistingQr = true;
-    showQrPreview('');
+    preview('');
   });
 
-  cancelEditBtn.addEventListener('click', resetForm);
+  cancelEditBtn?.addEventListener('click', resetForm);
 
   async function uploadQr(file) {
-    const base64 = await new Promise((resolve, reject) => {
+    const fileData = await new Promise((resolve, reject) => {
       const reader = new FileReader();
-
       reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error('Could not read QR image'));
-
+      reader.onerror = () => reject(new Error('Unable to read QR image'));
       reader.readAsDataURL(file);
     });
 
     const result = await api('/api/admin/payment-qr-upload', {
       method: 'POST',
-      body: JSON.stringify({ file_data: base64 })
+      body: JSON.stringify({ file_data: fileData })
     });
 
     return result.path;
@@ -121,32 +121,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadAccounts() {
     try {
+      accountsBody.innerHTML =
+        '<tr><td colspan="8">Loading accounts...</td></tr>';
+
       const result = await api('/api/admin/payment-accounts');
+      accountsCache = result.accounts || [];
 
-      const accounts = result.accounts || [];
-
-      if (!accounts.length) {
+      if (!accountsCache.length) {
         accountsBody.innerHTML =
           '<tr><td colspan="8">No payment accounts found.</td></tr>';
         return;
       }
 
-      accountsBody.innerHTML = accounts.map(account => `
+      accountsBody.innerHTML = accountsCache.map(a => `
         <tr>
-          <td>${escapeHtml(account.method)}</td>
-          <td>${escapeHtml(account.account_title)}</td>
-          <td>${escapeHtml(account.account_number || account.mobile_number || account.usdt_address || '-')}</td>
-          <td>${account.qr_code ? 'Uploaded' : 'No QR'}</td>
-          <td>${Number(account.daily_limit || 0).toLocaleString()}</td>
-          <td>${Number(account.used_today || 0).toLocaleString()}</td>
-          <td>${escapeHtml((account.available_from || '-') + ' – ' + (account.available_until || '-'))}</td>
+          <td>${escapeHtml(a.method)}</td>
+          <td>${escapeHtml(a.account_title)}</td>
+          <td>${escapeHtml(a.account_number || a.mobile_number || a.usdt_address || '-')}</td>
+          <td>${a.qr_code ? 'Uploaded' : 'No QR'}</td>
+          <td>${Number(a.daily_limit || 0).toLocaleString()}</td>
+          <td>${Number(a.used_today || 0).toLocaleString()}</td>
+          <td>${escapeHtml((a.available_from || '-') + ' – ' + (a.available_until || '-'))}</td>
           <td>
-            <span>${account.is_active ? 'Active' : 'Inactive'}</span>
-            <button class="btn btn-secondary" data-edit="${account.id}">Edit</button>
-            <button class="btn btn-secondary" data-toggle="${account.id}" data-active="${account.is_active}">
-              ${account.is_active ? 'Deactivate' : 'Activate'}
-            </button>
-            <button class="btn btn-secondary" data-reset="${account.id}">Reset limit</button>
+            <div class="account-actions">
+              <span>${a.is_active ? 'Active' : 'Inactive'}</span>
+              <button type="button" class="btn btn-secondary" data-edit="${escapeHtml(a.id)}">Edit</button>
+              <button type="button" class="btn btn-secondary"
+                data-toggle="${escapeHtml(a.id)}"
+                data-active="${a.is_active}">
+                ${a.is_active ? 'Deactivate' : 'Activate'}
+              </button>
+              <button type="button" class="btn btn-secondary"
+                data-reset="${escapeHtml(a.id)}">Reset limit</button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -157,17 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, char => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    })[char]);
-  }
-
-  function editAccount(account) {
+  async function editAccount(account) {
     editingId = account.id;
     removeExistingQr = false;
 
@@ -188,77 +185,88 @@ document.addEventListener('DOMContentLoaded', () => {
     qrCode.value = account.qr_code || '';
     qrInput.value = '';
 
-    // The QR path is retained when editing an account.
-    // The image preview is shown when the stored value is a usable URL.
-    showQrPreview(
-      account.qr_code && /^https?:\/\//i.test(account.qr_code)
-        ? account.qr_code
-        : ''
-    );
+    if (account.qr_code && /^https?:\/\//i.test(account.qr_code)) {
+      preview(account.qr_code);
+    } else if (account.qr_code) {
+      try {
+        const result = await api('/api/admin/payment-qr-url', {
+          method: 'POST',
+          body: JSON.stringify({ path: account.qr_code })
+        });
+        preview(result.url);
+      } catch {
+        preview('');
+      }
+    } else {
+      preview('');
+    }
 
     paymentBtn.textContent = 'Update account';
     cancelEditBtn.hidden = false;
     clearMessage();
-
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  accountsBody.addEventListener('click', async event => {
-    const editId = event.target.dataset.edit;
-    const toggleId = event.target.dataset.toggle;
-    const resetId = event.target.dataset.reset;
+  accountsBody?.addEventListener('click', async event => {
+    const button = event.target.closest('button');
+    if (!button) return;
 
     try {
-      if (editId) {
-        const result = await api('/api/admin/payment-accounts');
-        const account = (result.accounts || []).find(a => a.id === editId);
-
-        if (account) editAccount(account);
+      if (button.dataset.edit) {
+        const account = accountsCache.find(
+          a => String(a.id) === String(button.dataset.edit)
+        );
+        if (account) await editAccount(account);
       }
 
-      if (toggleId) {
-        const active = event.target.dataset.active === 'true';
+      if (button.dataset.toggle) {
+        const newStatus = button.dataset.active !== 'true';
 
-        const result = await api('/api/admin/payment-accounts', {
-          method: 'POST',
-          body: JSON.stringify({
-            id: toggleId,
-            action: 'toggle',
-            is_active: !active
-          })
-        });
-
-        await loadAccounts();
-      }
-
-      if (resetId) {
         await api('/api/admin/payment-accounts', {
           method: 'POST',
           body: JSON.stringify({
-            id: resetId,
-            action: 'reset_limit'
+            action: 'toggle',
+            id: button.dataset.toggle,
+            is_active: newStatus
           })
         });
 
+        showMessage(
+          newStatus ? 'Payment account activated.' : 'Payment account deactivated.',
+          'success'
+        );
+
+        await loadAccounts();
+      }
+
+      if (button.dataset.reset) {
+        await api('/api/admin/payment-accounts', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'reset_limit',
+            id: button.dataset.reset
+          })
+        });
+
+        showMessage('Daily limit reset successfully.', 'success');
         await loadAccounts();
       }
     } catch (error) {
-      alertMessage(error.message, 'error');
+      showMessage(error.message, 'error');
     }
   });
 
-  form.addEventListener('submit', async event => {
+  form?.addEventListener('submit', async event => {
     event.preventDefault();
 
     paymentBtn.disabled = true;
     paymentBtn.textContent = 'Saving...';
-    clearMessage();
 
     try {
       let qrPath = qrCode.value || null;
 
       if (qrInput.files[0]) {
-        alertMessage('Uploading QR image...', 'info');
+        showMessage('Uploading QR image...', 'info');
         qrPath = await uploadQr(qrInput.files[0]);
       } else if (removeExistingQr) {
         qrPath = null;
@@ -288,33 +296,17 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify(payload)
       });
 
-      alertMessage('Payment account saved successfully.', 'success');
       resetForm();
+      showMessage('Payment account saved successfully.', 'success');
       await loadAccounts();
 
     } catch (error) {
-      alertMessage(error.message, 'error');
+      showMessage(error.message, 'error');
     } finally {
       paymentBtn.disabled = false;
       paymentBtn.textContent = editingId ? 'Update account' : 'Save account';
     }
   });
-
-  // Existing admin authentication and logout behavior.
-  if (typeof requireAdmin === 'function') {
-    requireAdmin();
-  }
-
-  const email = localStorage.getItem('adminEmail');
-  if (email && $('adminEmail')) $('adminEmail').textContent = email;
-
-  const logoutBtn = $('logoutBtn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
-      if (typeof adminLogout === 'function') adminLogout();
-      else window.location.href = '../login.html';
-    });
-  }
 
   loadAccounts();
 });

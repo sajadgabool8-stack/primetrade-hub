@@ -1,11 +1,17 @@
-// Admin authentication helpers
 function getToken() {
   return localStorage.getItem('token');
 }
+
 function getUser() {
-  try { return { ...JSON.parse(localStorage.getItem('user') || '{}'), ...JSON.parse(localStorage.getItem('profile') || '{}') }; }
-  catch { return {}; }
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const profile = JSON.parse(localStorage.getItem('profile') || '{}');
+    return { ...user, ...profile };
+  } catch {
+    return {};
+  }
 }
+
 function logout() {
   localStorage.removeItem('token');
   localStorage.removeItem('refresh_token');
@@ -13,10 +19,15 @@ function logout() {
   localStorage.removeItem('profile');
   window.location.href = '/login.html';
 }
-function isAdmin() {
-  const user = getUser();
-  return user.role === 'admin';
+
+function adminLogout() {
+  logout();
 }
+
+function isAdmin() {
+  return getUser().role === 'admin';
+}
+
 function requireAdmin() {
   if (!getToken() || !isAdmin()) {
     window.location.href = '/login.html';
@@ -24,20 +35,43 @@ function requireAdmin() {
   }
   return true;
 }
+
 async function adminRequest(url, options = {}) {
   const token = getToken();
-  const headers = {
-    'Content-Type': 'application/json',
-    'Authorization': 'Bearer ' + token,
-    ...options.headers
-  };
-  const res = await fetch(url, { ...options, headers });
-  if (res.status === 401) {
+
+  if (!token) {
     logout();
-    throw new Error('Session expired');
+    throw new Error('Your session has expired. Please log in again.');
   }
-  return res;
+
+  const headers = {
+    ...(options.headers || {}),
+    Authorization: `Bearer ${token}`
+  };
+
+  if (options.body && !(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers
+  });
+
+  if (response.status === 401) {
+    logout();
+    throw new Error('Session expired. Please log in again.');
+  }
+
+  return response;
 }
+
 function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>\"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
 }
