@@ -1,48 +1,250 @@
 document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAuth()) return;
+
   const user = getUser();
-  document.getElementById('userEmail').textContent = user.email || 'User';
-  document.getElementById('logoutBtn').addEventListener('click', logout);
+  const emailElement = document.getElementById('userEmail');
+  const logoutButton = document.getElementById('logoutBtn');
+
+  if (emailElement) emailElement.textContent = user.email || 'User';
+  if (logoutButton) logoutButton.addEventListener('click', logout);
 
   await loadReferralData();
 });
 
+function referralEscape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[char]));
+}
+
+function referralMoney(value) {
+  return Number(value || 0).toLocaleString('en-PK', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function referralStatusLabel(status) {
+  if (status === 'paid') return 'Bonus Successfully Added';
+  if (status === 'pending') return 'Pending — 2 orders required';
+  if (status === 'eligible') return 'Eligible';
+  if (status === 'rejected') return 'Rejected';
+  return 'Waiting for first approved deposit';
+}
+
+function referralStatusClass(status) {
+  if (status === 'paid') return 'paid';
+  if (status === 'pending') return 'pending';
+  if (status === 'eligible') return 'eligible';
+  return 'waiting';
+}
+
 async function loadReferralData() {
   const linkInput = document.getElementById('referralLink');
   const tbody = document.getElementById('referralTableBody');
+  const bonusBody = document.getElementById('referralBonusBody');
+  const stats = document.getElementById('referralStats');
 
   try {
-    const res = await apiRequest('/api/user/referrals');
-    const data = await res.json();
-    const stats=document.getElementById('referralStats'); if(stats) stats.innerHTML=[['Total referrals',data.total_referrals||0],['Active referrals',data.active_referrals||0],['Referral deposits','Rs '+Number(data.referral_deposit_total||0).toLocaleString()],['Completed orders',data.completed_orders||0],['Pending bonus','Rs '+Number(data.pending_bonus||0).toFixed(2)],['Paid bonus','Rs '+Number(data.total_bonus||0).toFixed(2)]].map(([k,v])=>`<div class="stat-card"><div class="stat-label">${k}</div><div class="stat-value">${v}</div></div>`).join('');
-    const rules=data.rules;const rulesBox=document.getElementById('referralRules');if(rulesBox&&rules){const ul=rulesBox.querySelector('ul');ul.textContent='';[['Default',0,rules.default_referral_percent],['Tier 1',rules.min_referrals_tier1,rules.percent_tier1],['Tier 2',rules.min_referrals_tier2,rules.percent_tier2],['Tier 3',rules.min_referrals_tier3,rules.percent_tier3]].forEach(([name,min,pct])=>{const li=document.createElement('li');li.textContent=`${name}: ${min||0}+ referrals · ${pct||0}%`;ul.appendChild(li);});const li=document.createElement('li');li.textContent=`Eligibility: ${rules.required_completed_orders||0} completed orders and minimum deposit Rs ${rules.min_deposit_amount||0}.`;ul.appendChild(li);}
-    const bonusBody=document.getElementById('referralBonusBody');
-    if(bonusBody) bonusBody.innerHTML=(data.bonuses||[]).map(b=>`<tr><td>Rs ${Number(b.amount||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td><span class="badge">${escapeHtml(b.status==='pending'?'Waiting for admin approval':b.status)}</span></td><td>${b.created_at?new Date(b.created_at).toLocaleString():'-'}</td><td>${b.paid_at?new Date(b.paid_at).toLocaleString():'-'}</td></tr>`).join('')||'<tr><td colspan="4">No referral bonus records yet</td></tr>';
-    const baseUrl = window.location.origin;
-    if (!data.success || !data.referral_code) throw new Error('Your referral code is not assigned yet. Please contact support.');
-    linkInput.value = baseUrl + '/register.html?ref=' + encodeURIComponent(data.referral_code);
+    const response = await apiRequest('/api/user/referrals');
+    const data = await response.json();
 
-    if (!data.success || !data.referrals || data.referrals.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="loading">No referrals yet</td></tr>'; 
-      return;
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Unable to load referral data');
     }
-    tbody.innerHTML = data.referrals.map(r => `
-      <tr>
-        <td>${escapeHtml(r.referred?.full_name || '-') }</td>
-        <td>${escapeHtml(r.referred?.email || '-') }</td>
-        <td>${r.created_at ? new Date(r.created_at).toLocaleString() : '-'}</td><td>Rs ${Number(r.deposit_total||0).toFixed(2)}</td><td>${r.completed_orders||0}</td><td>${Number(r.bonus_percent||0)}%</td><td>Rs ${Number(r.bonus_amount||0).toFixed(2)}</td><td>${escapeHtml(r.status||'pending')}</td>
-      </tr>
-    `).join('');
-  } catch (err) {
-    console.error(err);
-    tbody.innerHTML = '<tr><td colspan="8" class="loading">Failed to load referrals</td></tr>';
+
+    if (linkInput) {
+      linkInput.value = data.referral_link ||
+        `${window.location.origin}/register.html?ref=${encodeURIComponent(data.referral_code || '')}`;
+    }
+
+    if (stats) {
+      const statItems = [
+        ['Total referrals', data.total_referrals || 0],
+        ['Active referrals', data.active_referrals || 0],
+        ['Referral deposits', `Rs ${referralMoney(data.referral_deposit_total)}`],
+        ['Completed orders', data.completed_orders || 0],
+        ['Pending bonus', `Rs ${referralMoney(data.pending_bonus)}`],
+        ['Paid bonus', `Rs ${referralMoney(data.total_bonus)}`]
+      ];
+
+      stats.innerHTML = statItems.map(([label, value]) => `
+        <div class="stat-card">
+          <div class="stat-label">${referralEscape(label)}</div>
+          <div class="stat-value">${referralEscape(value)}</div>
+        </div>
+      `).join('');
+    }
+
+    renderReferralRules(data.rules);
+
+    if (tbody) {
+      if (!data.referrals || data.referrals.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="loading">No referrals yet. Share your referral link to invite members.</td></tr>';
+      } else {
+        tbody.innerHTML = data.referrals.map(referral => {
+          const completed = Number(referral.completed_orders || 0);
+          const required = Number(referral.required_orders || 2);
+          const remaining = Number(referral.remaining_orders ?? Math.max(0, required - completed));
+          const progress = required > 0
+            ? Math.min(100, Math.round((completed / required) * 100))
+            : 100;
+
+          const status = referral.bonus_status === 'paid'
+            ? 'paid'
+            : referral.bonus_status === 'pending'
+              ? 'pending'
+              : referral.status === 'paid'
+                ? 'paid'
+                : referral.status === 'eligible'
+                  ? 'eligible'
+                  : 'waiting';
+
+          let progressText = `${completed}/${required} completed`;
+          if (status !== 'paid' && remaining > 0) {
+            progressText += ` · ${remaining} remaining`;
+          } else if (status === 'paid') {
+            progressText = 'Requirement completed';
+          }
+
+          return `
+            <tr>
+              <td>${referralEscape(referral.referred?.full_name || 'User')}</td>
+              <td>${referralEscape(referral.referred?.email || '-')}</td>
+              <td>${referral.created_at ? new Date(referral.created_at).toLocaleDateString() : '-'}</td>
+              <td>Rs ${referralMoney(referral.first_approved_deposit)}</td>
+              <td>${completed}</td>
+              <td>
+                <div class="referral-progress">
+                  <span>${referralEscape(progressText)}</span>
+                  <div class="referral-progress-track">
+                    <div class="referral-progress-fill" style="width:${progress}%"></div>
+                  </div>
+                </div>
+              </td>
+              <td>${Number(referral.bonus_percent || 0)}%</td>
+              <td>Rs ${referralMoney(referral.bonus_amount)}</td>
+              <td><span class="referral-status ${status}">${referralEscape(referralStatusLabel(status))}</span></td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    if (bonusBody) {
+      const bonuses = data.bonuses || [];
+
+      bonusBody.innerHTML = bonuses.length
+        ? bonuses.map(bonus => {
+            const status = bonus.status || 'pending';
+            const details = status === 'paid'
+              ? 'Automatically credited to your balance'
+              : status === 'pending'
+                ? 'Waiting for 2 completed orders'
+                : status === 'rejected'
+                  ? 'Bonus rejected'
+                  : 'Waiting for eligibility';
+
+            return `
+              <tr>
+                <td>Rs ${referralMoney(bonus.amount)}</td>
+                <td>
+                  <span class="referral-status ${referralStatusClass(status)}">
+                    ${referralEscape(referralStatusLabel(status))}
+                  </span>
+                </td>
+                <td>${bonus.created_at ? new Date(bonus.created_at).toLocaleString() : '-'}</td>
+                <td>${bonus.paid_at ? new Date(bonus.paid_at).toLocaleString() : '-'}</td>
+                <td>${referralEscape(details)}</td>
+              </tr>
+            `;
+          }).join('')
+        : '<tr><td colspan="5">No referral bonus records yet</td></tr>';
+    }
+
+  } catch (error) {
+    console.error('Referral page error:', error);
+
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="9" class="loading">Failed to load referrals. Please refresh the page.</td></tr>';
+    }
+
+    if (bonusBody) {
+      bonusBody.innerHTML = '<tr><td colspan="5">Unable to load bonus history</td></tr>';
+    }
+
+    if (typeof showToast === 'function') {
+      showToast(error.message || 'Failed to load referral data', 'error');
+    }
   }
 }
 
-function copyLink() {
+function renderReferralRules(rules) {
+  const note = document.getElementById('referralEligibilityNote');
+  if (!rules) return;
+
+  const required = Number(rules.required_completed_orders ?? 2);
+  const tier1 = Number(rules.min_referrals_tier1 ?? 1);
+  const tier2 = Number(rules.min_referrals_tier2 ?? 10);
+  const tier3 = Number(rules.min_referrals_tier3 ?? 20);
+  const pct1 = Number(rules.percent_tier1 ?? 2);
+  const pct2 = Number(rules.percent_tier2 ?? 3);
+  const pct3 = Number(rules.percent_tier3 ?? 5);
+  const minDeposit = Number(rules.min_deposit_amount ?? 0);
+
+  const rulesList = document.querySelector('#referralRules .referral-rules-list');
+  if (rulesList) {
+    rulesList.innerHTML = `
+      <li>Every new member who registers using your referral link is counted.</li>
+      <li>Commission is calculated only on the referred user's first approved deposit.</li>
+      <li>${tier1}–${tier2 - 1} registered referrals: ${pct1}% commission.</li>
+      <li>${tier2}–${tier3 - 1} registered referrals: ${pct2}% commission.</li>
+      <li>${tier3} or more registered referrals: ${pct3}% commission.</li>
+      <li>Minimum qualifying first deposit: Rs ${referralMoney(minDeposit)}.</li>
+      <li>The bonus stays pending until the referred user completes ${required} successful orders.</li>
+      <li>After the required orders, the bonus is automatically added to your balance.</li>
+      <li>No administrator approval is required for referral payouts.</li>
+    `;
+  }
+
+  if (note) {
+    note.textContent =
+      `Your referral bonus is calculated on the first approved deposit. The bonus is credited automatically after ${required} completed orders.`;
+  }
+}
+
+async function copyLink() {
   const link = document.getElementById('referralLink');
-  link.select();
-  navigator.clipboard.writeText(link.value).then(() => {
-    showToast('Referral link copied','success');
-  });
+  if (!link || !link.value) {
+    if (typeof showToast === 'function') {
+      showToast('Referral link is not ready yet', 'error');
+    }
+    return;
+  }
+
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(link.value);
+    } else {
+      link.focus();
+      link.select();
+      const copied = document.execCommand('copy');
+      if (!copied) throw new Error('Copy failed');
+    }
+
+    if (typeof showToast === 'function') {
+      showToast('Referral link copied', 'success');
+    }
+  } catch (error) {
+    link.focus();
+    link.select();
+
+    if (typeof showToast === 'function') {
+      showToast('Please copy the selected referral link', 'error');
+    }
+  }
 }

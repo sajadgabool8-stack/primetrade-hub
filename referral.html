@@ -7,21 +7,87 @@
   <link rel="stylesheet" href="/css/style.css" />
   <meta name="theme-color" content="#08152e" />
   <link rel="manifest" href="/manifest.webmanifest" />
+  <style>
+    .referral-progress {
+      min-width: 110px;
+    }
+    .referral-progress-track {
+      height: 7px;
+      background: rgba(130,150,190,.18);
+      border-radius: 20px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .referral-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg,#00c6ff,#7b61ff);
+      border-radius: 20px;
+    }
+    .referral-status {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255,255,255,.09);
+    }
+    .referral-status.paid {
+      color: #65e6a5;
+      background: rgba(36,190,120,.13);
+    }
+    .referral-status.pending {
+      color: #ffd36b;
+      background: rgba(255,190,50,.13);
+    }
+    .referral-status.waiting {
+      color: #9cb5dc;
+    }
+    .referral-status.eligible {
+      color: #70d8ff;
+    }
+    .referral-link-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .referral-link-row input {
+      flex: 1;
+      min-width: 200px;
+    }
+    .referral-rules-list li {
+      margin-bottom: 9px;
+    }
+    .referral-note {
+      color: #9fb2d0;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    @media(max-width:700px) {
+      .table-wrap {
+        overflow-x: auto;
+      }
+      .table-wrap table {
+        min-width: 900px;
+      }
+    }
+  </style>
 </head>
 <body>
-
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade</span></div>
-      <a href="/dashboard.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▦</span><span>Dashboard</span></a>
-      <a href="/products.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a>
-      <a href="/orders.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⇄</span><span>My Orders</span></a>
-      <a href="/deposit.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposit</span></a>
-      <a href="/withdraw.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdraw</span></a>
-      <a href="/referral.html" class="nav-link active"><span class="nav-icon" aria-hidden="true">♧</span><span>Referral</span></a>
-      <a href="/profile.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◎</span><span>Profile</span></a>
-      <a href="/messages.html" class="nav-link"><span class="nav-icon" aria-hidden="true">✉</span><span>Messages</span></a>
-      <a href="/support.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a>
+      <div class="sidebar-logo">
+        <span class="brand-mark">PT</span>
+        <span>PrimeTrade</span>
+      </div>
+      <a href="/dashboard.html" class="nav-link"><span class="nav-icon">▦</span><span>Dashboard</span></a>
+      <a href="/products.html" class="nav-link"><span class="nav-icon">◈</span><span>Products</span></a>
+      <a href="/orders.html" class="nav-link"><span class="nav-icon">⇄</span><span>My Orders</span></a>
+      <a href="/deposit.html" class="nav-link"><span class="nav-icon">↓</span><span>Deposit</span></a>
+      <a href="/withdraw.html" class="nav-link"><span class="nav-icon">↑</span><span>Withdraw</span></a>
+      <a href="/referral.html" class="nav-link active"><span class="nav-icon">♧</span><span>Referral</span></a>
+      <a href="/profile.html" class="nav-link"><span class="nav-icon">◎</span><span>Profile</span></a>
+      <a href="/messages.html" class="nav-link"><span class="nav-icon">✉</span><span>Messages</span></a>
+      <a href="/support.html" class="nav-link"><span class="nav-icon">◌</span><span>Support</span></a>
     </aside>
 
     <main class="main">
@@ -35,51 +101,114 @@
       </header>
 
       <div class="content">
-        <section class="pt-mini-hero"><img src="/assets/illustrations/gift.svg" alt="Referral reward gift illustration"><div><span class="pt-kicker">REWARDS PROGRAM</span><h2>Share PrimeTrade with your network</h2><p>Invite people with your unique link and track eligible rewards here.</p></div></section>
-        <div class="card">
+        <section class="pt-mini-hero">
+          <img src="/assets/illustrations/gift.svg" alt="Referral reward gift illustration">
+          <div>
+            <span class="pt-kicker">REWARDS PROGRAM</span>
+            <h2>Share PrimeTrade with your network</h2>
+            <p>Invite people with your unique link and earn referral rewards.</p>
+          </div>
+        </section>
+
+        <section class="card">
           <div class="card-header">
             <div class="card-title">Your Referral Link</div>
           </div>
           <div class="form-group">
-            <label>Referral Link</label>
-            <input type="text" id="referralLink" readonly />
+            <label for="referralLink">Referral Link</label>
+            <div class="referral-link-row">
+              <input type="text" id="referralLink" readonly placeholder="Loading your referral link..." />
+              <button class="btn" type="button" onclick="copyLink()">Copy Link</button>
+            </div>
           </div>
-          <button class="btn" onclick="copyLink()">Copy Link</button>
-        </div>
+          <p class="referral-note">Share this link. New registrations will appear in your referral members list.</p>
+        </section>
 
-        <div class="card">
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title">Referral Overview</div>
+          </div>
+          <div class="stats-grid" id="referralStats">
+            <div class="loading">Loading referral statistics...</div>
+          </div>
+        </section>
+
+        <section class="card">
           <div class="card-header">
             <div class="card-title">Referral Members</div>
-          </div><div class="stats-grid" id="referralStats"></div>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Name</th>
                   <th>Email</th>
-                  <th>Joined</th><th>Deposits</th><th>Completed orders</th><th>Bonus %</th><th>Bonus</th><th>Status</th>
+                  <th>Joined</th>
+                  <th>First Deposit</th>
+                  <th>Completed Orders</th>
+                  <th>Progress</th>
+                  <th>Bonus %</th>
+                  <th>Bonus</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody id="referralTableBody">
-                <tr><td colspan="8" class="loading">Loading...</td></tr>
+                <tr><td colspan="9" class="loading">Loading...</td></tr>
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
+
         <section class="card">
-          <div class="card-header"><h2 class="card-title">Referral Bonus Status</h2></div>
-          <div class="table-wrap"><table><thead><tr><th>Bonus</th><th>Status</th><th>Created</th><th>Paid date</th></tr></thead><tbody id="referralBonusBody"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+          <div class="card-header">
+            <h2 class="card-title">Referral Bonus History</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Bonus Amount</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th>Paid Date</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="referralBonusBody">
+                <tr><td colspan="5">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" id="referralRules">
+          <div class="card-header">
+            <h2 class="card-title">Referral Rules</h2>
+          </div>
+          <ul class="referral-rules-list">
+            <li>Registration is counted immediately when someone joins through your referral link.</li>
+            <li>Commission is calculated only on the referred user's first approved deposit.</li>
+            <li>1–9 registered referrals: 2% commission.</li>
+            <li>10–19 registered referrals: 3% commission.</li>
+            <li>20 or more registered referrals: 5% commission.</li>
+            <li>The bonus remains pending until the referred user completes 2 successful orders.</li>
+            <li>After the second completed order, the bonus is automatically added to your balance.</li>
+            <li>No administrator approval is required for referral payouts.</li>
+          </ul>
+          <p class="referral-note" id="referralEligibilityNote">
+            Bonus progress is updated automatically when deposits are approved and orders are completed.
+          </p>
         </section>
       </div>
-      <section class="card instructions-card"><h3>Referral Rules</h3><ul><li>Share your unique referral link with people who choose to register.</li><li>Referral eligibility and percentage are determined by the active referral settings and the applicable completed-order and deposit requirements.</li><li>Bonuses remain pending until eligibility is checked and an administrator approves them.</li><li>Only approved and paid bonuses are added to your balance. Check the status shown in your referral history.</li></ul></section>
     </main>
   </div>
 
   <script src="/js/toast.js"></script>
-  <script src="/js/auth.js"></script><script src="/js/notifications.js"></script>
-<script src="/js/referrals.js"></script>
-<script src="/js/page-instructions.js"></script>
-<script src="/js/mobile-nav.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/notifications.js"></script>
+  <script src="/js/referrals.js"></script>
+  <script src="/js/page-instructions.js"></script>
+  <script src="/js/mobile-nav.js"></script>
   <script src="/js/pwa.js"></script>
 </body>
 </html>
