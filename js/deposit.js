@@ -1,3 +1,4 @@
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (!requireAuth()) return;
 
@@ -16,7 +17,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     debounce(refreshDepositBonusPreview, 300)
   );
 
-  document.getElementById('depositForm').addEventListener('submit', submitDeposit);
+  document.getElementById('depositForm').addEventListener(
+    'submit',
+    submitDeposit
+  );
+
+  document.getElementById('paymentQrImage')?.addEventListener('click', openQrModal);
+  document.getElementById('closeQrModal')?.addEventListener('click', closeQrModal);
+  document.getElementById('qrZoomModal')?.addEventListener('click', event => {
+    if (event.target.id === 'qrZoomModal') closeQrModal();
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeQrModal();
+  });
 
   await loadPaymentAccounts();
   await refreshDepositBonusPreview();
@@ -58,6 +72,49 @@ function setAlert(message, type = 'error') {
   msg.textContent = message;
   msg.className = 'alert ' +
     (type === 'success' ? 'alert-success' : 'alert-error');
+}
+
+async function copyText(value, button) {
+  const text = String(value || '').trim();
+  if (!text) return;
+
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const input = document.createElement('textarea');
+      input.value = text;
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+
+      const copied = document.execCommand('copy');
+      input.remove();
+
+      if (!copied) throw new Error('Copy failed');
+    }
+
+    const original = button.textContent;
+    button.textContent = 'Copied!';
+    button.classList.add('copy-feedback');
+
+    if (typeof showToast === 'function') {
+      showToast('Copied to clipboard', 'success');
+    }
+
+    setTimeout(() => {
+      button.textContent = original;
+      button.classList.remove('copy-feedback');
+    }, 1600);
+
+  } catch (error) {
+    console.error('Copy error:', error);
+
+    if (typeof showToast === 'function') {
+      showToast('Could not copy. Please copy manually.', 'error');
+    }
+  }
 }
 
 async function loadPaymentAccounts() {
@@ -119,8 +176,7 @@ function getAccountDetails(account) {
     ['IBAN', account.iban],
     ['Wallet Name', account.wallet_name],
     ['Network', account.network],
-    ['USDT Address', account.usdt_address],
-    ['Instructions', account.instructions]
+    ['USDT Address', account.usdt_address]
   ];
 
   return fields.filter(([, value]) =>
@@ -135,6 +191,9 @@ function showPaymentAccountInfo() {
   const target = document.getElementById('paymentAccountInfo');
   const qrSection = document.getElementById('paymentQrSection');
   const qrImage = document.getElementById('paymentQrImage');
+  const qrError = document.getElementById('paymentQrError');
+
+  closeQrModal();
 
   if (!target) return;
 
@@ -165,12 +224,27 @@ function showPaymentAccountInfo() {
     <p>Send your payment only to the following verified recipient details.</p>
 
     <div class="recipient-details-grid">
-      ${details.map(([label, value]) => `
-        <div class="recipient-detail-box">
-          <span>${escapeHtml(label)}</span>
-          <strong>${escapeHtml(value)}</strong>
-        </div>
-      `).join('')}
+      ${details.map(([label, value]) => {
+        const copyable = ['Account Number', 'IBAN'].includes(label);
+
+        return `
+          <div class="recipient-detail-box">
+            <div class="recipient-detail-value">
+              <span>${escapeHtml(label)}</span>
+              <strong>${escapeHtml(value)}</strong>
+            </div>
+
+            ${copyable ? `
+              <button
+                type="button"
+                class="copy-detail-btn"
+                data-copy-value="${escapeHtml(value)}">
+                Copy
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('')}
     </div>
 
     ${account.instructions ? `
@@ -181,33 +255,63 @@ function showPaymentAccountInfo() {
     ` : ''}
   `;
 
-  // Prefer signed URL because the Storage bucket may be private.
-  const qrUrl =
-    account.qr_code_url ||
-    account.qr_code ||
-    account.qr_image_url ||
-    '';
+  target.querySelectorAll('[data-copy-value]').forEach(button => {
+    button.addEventListener('click', () => {
+      copyText(button.dataset.copyValue, button);
+    });
+  });
 
-  if (qrSection && qrImage && qrUrl) {
+  const qrUrl = account.qr_code_url || '';
+
+  if (qrSection && qrImage) {
     qrImage.onload = () => {
       qrImage.hidden = false;
       qrSection.hidden = false;
+      if (qrError) qrError.hidden = true;
     };
 
     qrImage.onerror = () => {
       qrImage.hidden = true;
-      qrSection.hidden = true;
+      qrSection.hidden = false;
+
+      if (qrError) qrError.hidden = false;
     };
 
-    qrImage.hidden = true;
-    qrSection.hidden = false;
-    qrImage.src = qrUrl;
+    if (qrUrl) {
+      qrImage.hidden = true;
+      qrSection.hidden = false;
 
-  } else if (qrSection && qrImage) {
-    qrImage.removeAttribute('src');
-    qrImage.hidden = true;
-    qrSection.hidden = true;
+      if (qrError) qrError.hidden = true;
+
+      qrImage.src = qrUrl;
+    } else {
+      qrImage.removeAttribute('src');
+      qrImage.hidden = true;
+      qrSection.hidden = true;
+    }
   }
+}
+
+function openQrModal() {
+  const image = document.getElementById('paymentQrImage');
+  const modal = document.getElementById('qrZoomModal');
+  const zoomImage = document.getElementById('qrZoomImage');
+
+  if (!image || !image.src || image.hidden || !modal || !zoomImage) return;
+
+  zoomImage.src = image.src;
+  modal.hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeQrModal() {
+  const modal = document.getElementById('qrZoomModal');
+  const zoomImage = document.getElementById('qrZoomImage');
+
+  if (modal) modal.hidden = true;
+  if (zoomImage) zoomImage.removeAttribute('src');
+
+  document.body.style.overflow = '';
 }
 
 async function refreshDepositBonusPreview() {

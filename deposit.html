@@ -7,15 +7,130 @@
   <link rel="stylesheet" href="/css/style.css" />
   <meta name="theme-color" content="#08152e" />
   <link rel="manifest" href="/manifest.webmanifest" />
-</head>
-<body>
 
+  <style>
+    .recipient-detail-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 0;
+    }
+
+    .recipient-detail-value {
+      min-width: 0;
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+
+    .copy-detail-btn {
+      flex-shrink: 0;
+      border: 1px solid #31518b;
+      background: #10234a;
+      color: #dceaff;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .copy-detail-btn:active {
+      transform: scale(.96);
+    }
+
+    .copy-feedback {
+      color: #43e5bd;
+      font-size: 12px;
+      margin-left: 5px;
+    }
+
+    .payment-qr-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 15px;
+      min-height: 100px;
+    }
+
+    #paymentQrImage {
+      display: block;
+      width: min(100%, 300px);
+      max-height: 300px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px;
+      cursor: zoom-in;
+    }
+
+    .qr-zoom-hint {
+      text-align: center;
+      color: #aebfe0;
+      font-size: 13px;
+    }
+
+    .qr-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: rgba(2, 8, 24, .94);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .qr-modal[hidden] {
+      display: none !important;
+    }
+
+    .qr-modal-content {
+      width: min(100%, 440px);
+      background: #101d3b;
+      border: 1px solid #29477e;
+      border-radius: 18px;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .qr-modal-content img {
+      display: block;
+      width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .qr-modal-close {
+      display: block;
+      width: 100%;
+      margin-top: 15px;
+    }
+
+    @media (max-width: 480px) {
+      .recipient-detail-box {
+        align-items: flex-start;
+      }
+
+      .copy-detail-btn {
+        padding: 8px 10px;
+      }
+    }
+  </style>
+</head>
+
+<body>
   <div class="app">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-logo">
         <span class="brand-mark">PT</span>
         <span>PrimeTrade</span>
       </div>
+
       <a href="/dashboard.html" class="nav-link"><span class="nav-icon">▦</span><span>Dashboard</span></a>
       <a href="/products.html" class="nav-link"><span class="nav-icon">◈</span><span>Products</span></a>
       <a href="/orders.html" class="nav-link"><span class="nav-icon">⇄</span><span>My Orders</span></a>
@@ -38,7 +153,6 @@
       </header>
 
       <div class="content">
-
         <section class="pt-mini-hero">
           <img src="/assets/illustrations/wallet.svg" alt="Digital wallet illustration">
           <div>
@@ -53,42 +167,30 @@
           <a class="btn btn-secondary" href="/withdraw.html">↗ Withdraw</a>
         </div>
 
-        <!-- ACTIVE DEPOSIT CAMPAIGN -->
         <section class="card" id="depositCampaignCard" hidden>
           <div class="card-header">
             <h2 class="card-title">Active Deposit Campaign</h2>
             <span class="badge badge-success" id="campaignStatus">Active</span>
           </div>
-
           <h3 id="campaignName">Deposit Bonus Campaign</h3>
           <p id="campaignDescription">Deposit during the active campaign to qualify for a bonus.</p>
-
           <div class="notice" id="campaignEligibility">
             Enter your deposit amount to check your campaign bonus.
           </div>
         </section>
 
-        <!-- DEPOSIT FORM -->
         <section class="card">
           <div class="card-header">
             <h2 class="card-title">Make a Deposit Request</h2>
           </div>
 
           <form id="depositForm">
-
             <div class="form-group">
               <label for="depositAmount">Deposit Amount (Rs)</label>
-              <input
-                type="number"
-                id="depositAmount"
-                min="100"
-                step="0.01"
-                placeholder="Enter deposit amount"
-                required
-              />
+              <input type="number" id="depositAmount" min="100" step="0.01"
+                placeholder="Enter deposit amount" required />
             </div>
 
-            <!-- PAYMENT ACCOUNT SELECTION -->
             <div class="form-group">
               <label for="paymentMethod">Payment Method</label>
               <select id="paymentMethod" required>
@@ -96,27 +198,24 @@
               </select>
             </div>
 
-            <!-- RECIPIENT DETAILS -->
             <section class="payment-instructions" id="paymentAccountInfo" aria-live="polite">
               <h3>Payment Recipient Details</h3>
               <p>Select a payment method to view its recipient details.</p>
             </section>
 
-            <!-- QR CODE DISPLAY -->
             <section class="card" id="paymentQrSection" hidden>
               <h3>Scan Recipient QR Code</h3>
               <p>Scan the QR code using your payment app, if available.</p>
               <div class="payment-qr-container">
-                <img
-                  id="paymentQrImage"
-                  src=""
-                  alt="Recipient payment QR code"
-                  hidden
-                />
+                <img id="paymentQrImage" src=""
+                  alt="Recipient payment QR code" hidden />
               </div>
+              <p class="qr-zoom-hint">Tap the QR code to enlarge it.</p>
+              <p id="paymentQrError" hidden>
+                QR image is currently unavailable. Please contact Support.
+              </p>
             </section>
 
-            <!-- BONUS CALCULATION -->
             <section class="card" id="depositBonusDetails">
               <h3>Deposit Bonus Calculation</h3>
 
@@ -151,25 +250,16 @@
               </p>
             </section>
 
-            <!-- TRANSACTION DETAILS -->
             <div class="form-group">
               <label for="transactionId">Transaction ID / Reference Number</label>
-              <input
-                type="text"
-                id="transactionId"
-                placeholder="Enter payment transaction ID"
-                required
-              />
+              <input type="text" id="transactionId"
+                placeholder="Enter payment transaction ID" required />
             </div>
 
             <div class="form-group">
               <label for="depositScreenshot">Payment Screenshot (JPG, PNG or WEBP · max 2 MB)</label>
-              <input
-                type="file"
-                id="depositScreenshot"
-                accept="image/jpeg,image/png,image/webp"
-                required
-              />
+              <input type="file" id="depositScreenshot"
+                accept="image/jpeg,image/png,image/webp" required />
             </div>
 
             <button type="submit" class="btn btn-block" id="depositBtn">
@@ -177,11 +267,9 @@
             </button>
 
             <div class="alert" id="message" aria-live="polite"></div>
-
           </form>
         </section>
 
-        <!-- DEPOSIT HISTORY -->
         <section class="card">
           <div class="card-header">
             <h2 class="card-title">Deposit History</h2>
@@ -200,14 +288,11 @@
                 </tr>
               </thead>
               <tbody id="depositHistory">
-                <tr>
-                  <td colspan="6">Loading…</td>
-                </tr>
+                <tr><td colspan="6">Loading…</td></tr>
               </tbody>
             </table>
           </div>
         </section>
-
       </div>
 
       <section class="card instructions-card" data-instruction-key="deposit_instructions">
@@ -221,8 +306,19 @@
           <li>Never send funds to account details received outside the official website.</li>
         </ul>
       </section>
-
     </main>
+  </div>
+
+  <!-- QR zoom modal -->
+  <div class="qr-modal" id="qrZoomModal" hidden>
+    <div class="qr-modal-content" role="dialog" aria-modal="true"
+      aria-label="Enlarged payment QR code">
+      <h3>Payment QR Code</h3>
+      <img id="qrZoomImage" src="" alt="Enlarged payment QR code" />
+      <button type="button" class="btn qr-modal-close" id="closeQrModal">
+        Close
+      </button>
+    </div>
   </div>
 
   <script src="/js/toast.js"></script>
@@ -232,6 +328,5 @@
   <script src="/js/page-instructions.js"></script>
   <script src="/js/mobile-nav.js"></script>
   <script src="/js/pwa.js"></script>
-
 </body>
 </html>
