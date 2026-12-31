@@ -11,7 +11,8 @@
 <body class="auth-page">
 
   <div class="auth-box">
-    <div class="brand-mark">PT</div><div class="auth-logo">PrimeTrade</div>
+    <div class="brand-mark">PT</div>
+    <div class="auth-logo">PrimeTrade</div>
     <div class="auth-subtitle">Create your account</div>
 
     <form id="registerForm">
@@ -35,9 +36,11 @@
         <input type="text" id="referral_code" placeholder="Referral code" />
       </div>
 
-      <button type="submit" class="btn btn-block" id="registerBtn">Register</button>
+      <button type="submit" class="btn btn-block" id="registerBtn">
+        Register
+      </button>
 
-      <div class="alert" id="message"></div>
+      <div class="alert" id="message" role="status" aria-live="polite"></div>
 
       <div class="auth-footer">
         Already have an account?
@@ -46,14 +49,17 @@
     </form>
   </div>
 
-  <script src="/js/toast.js"></script><script>
+  <script src="/js/toast.js"></script>
+
+  <script>
     const form = document.getElementById('registerForm');
     const messageEl = document.getElementById('message');
     const registerBtn = document.getElementById('registerBtn');
 
     function showMessage(text, success = false) {
       messageEl.textContent = text || '';
-      messageEl.className = 'alert ' + (success ? 'alert-success' : 'alert-error');
+      messageEl.className = 'alert ' +
+        (success ? 'alert-success' : 'alert-error');
     }
 
     form.addEventListener('submit', async (e) => {
@@ -62,13 +68,23 @@
       const full_name = document.getElementById('full_name').value.trim();
       const email = document.getElementById('email').value.trim().toLowerCase();
       const password = document.getElementById('password').value;
-      const referral_code = document.getElementById('referral_code').value.trim() || new URLSearchParams(window.location.search).get('ref') || '';
+
+      const referral_code =
+        document.getElementById('referral_code').value.trim() ||
+        new URLSearchParams(window.location.search).get('ref') ||
+        '';
+
       document.getElementById('referral_code').value = referral_code;
 
       showMessage('');
 
       if (!full_name || !email || !password) {
-        showMessage('Please fill all required fields');
+        showMessage('Please fill all required fields.');
+        return;
+      }
+
+      if (password.length < 8) {
+        showMessage('Password must be at least 8 characters.');
         return;
       }
 
@@ -76,9 +92,11 @@
       registerBtn.textContent = 'Creating account...';
 
       try {
-        const res = await fetch('/api/auth/register', {
+        const response = await fetch('/api/auth/register', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json'
+          },
           body: JSON.stringify({
             full_name,
             email,
@@ -87,29 +105,47 @@
           })
         });
 
-        const text = await res.text();
+        const responseText = await response.text();
         let data;
 
         try {
-          data = JSON.parse(text);
+          data = JSON.parse(responseText);
         } catch {
-          throw new Error('Server response: ' + text);
+          throw new Error('Unexpected server response. Please try again.');
         }
 
-        if (!res.ok || !data.success) {
-          throw new Error(data.error || 'Registration failed');
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || 'Registration failed.');
         }
 
-        showMessage('Account created successfully. Redirecting...', true);
+        showMessage(
+          'Sign up successful! Please verify your email before logging in. Check your inbox for the verification email.',
+          true
+        );
 
-        setTimeout(() => {
-          window.location.href = '/login.html';
-        }, 1200);
+        // Prevent duplicate signup submissions.
+        registerBtn.disabled = true;
+        registerBtn.textContent = 'Registration Successful';
+
+        // Keep the user on this page so they can read the message.
+        form.querySelectorAll('input').forEach(input => {
+          input.disabled = true;
+        });
 
       } catch (error) {
         console.error('Register error:', error);
-        showMessage(error.message || 'Something went wrong'); if(window.showToast)showToast(error.message || 'Something went wrong','error');
-      } finally {
+
+        showMessage(
+          error.message || 'Something went wrong. Please try again.'
+        );
+
+        if (window.showToast) {
+          window.showToast(
+            error.message || 'Registration failed',
+            'error'
+          );
+        }
+
         registerBtn.disabled = false;
         registerBtn.textContent = 'Register';
       }

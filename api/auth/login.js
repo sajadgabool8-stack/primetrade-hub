@@ -11,7 +11,10 @@ module.exports = async (req, res) => {
   }
 
   if (req.method !== 'POST') {
-    return sendJson(res, 405, { error: 'Method not allowed' });
+    return sendJson(res, 405, {
+      success: false,
+      error: 'Method not allowed'
+    });
   }
 
   try {
@@ -22,6 +25,7 @@ module.exports = async (req, res) => {
 
     if (!email || !password) {
       return sendJson(res, 400, {
+        success: false,
         error: 'Email and password are required'
       });
     }
@@ -33,10 +37,42 @@ module.exports = async (req, res) => {
       password
     });
 
-    if (error) return sendJson(res, 401, { error: 'Invalid email or password' });
+    if (error) {
+      const errorCode = String(error.code || '').toLowerCase();
+      const errorMessage = String(error.message || '').toLowerCase();
+
+      if (
+        errorCode === 'email_not_confirmed' ||
+        errorMessage.includes('email not confirmed') ||
+        errorMessage.includes('email_not_confirmed')
+      ) {
+        return sendJson(res, 403, {
+          success: false,
+          code: 'EMAIL_NOT_VERIFIED',
+          error: 'Your email is not verified yet. Please check your inbox and verify your email before logging in.'
+        });
+      }
+
+      return sendJson(res, 401, {
+        success: false,
+        error: 'Invalid email or password'
+      });
+    }
 
     if (!data?.user) {
-      return sendJson(res, 401, { error: 'Invalid credentials' });
+      return sendJson(res, 401, {
+        success: false,
+        error: 'Invalid email or password'
+      });
+    }
+
+    // Additional verification check
+    if (!data.user.email_confirmed_at) {
+      return sendJson(res, 403, {
+        success: false,
+        code: 'EMAIL_NOT_VERIFIED',
+        error: 'Your email is not verified yet. Please check your inbox and verify your email before logging in.'
+      });
     }
 
     const { data: profile, error: profileError } = await client
@@ -48,11 +84,15 @@ module.exports = async (req, res) => {
     if (profileError) throw profileError;
 
     if (!profile) {
-      return sendJson(res, 404, { error: 'Profile not found' });
+      return sendJson(res, 404, {
+        success: false,
+        error: 'Profile not found'
+      });
     }
 
     if (profile.status !== 'active') {
       return sendJson(res, 403, {
+        success: false,
         error: 'Your account is not active'
       });
     }
@@ -64,6 +104,7 @@ module.exports = async (req, res) => {
       user: data.user,
       profile
     });
+
   } catch (error) {
     return handleError(res, error);
   }

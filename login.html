@@ -11,24 +11,42 @@
 <body class="auth-page">
 
   <div class="auth-box">
-    <div class="brand-mark">PT</div><div class="auth-logo">PrimeTrade</div>
+    <div class="brand-mark">PT</div>
+    <div class="auth-logo">PrimeTrade</div>
     <div class="auth-subtitle">Welcome back, please login</div>
 
     <form id="loginForm">
       <div class="form-group">
         <label for="email">Email</label>
-        <input type="email" id="email" placeholder="Enter email" autocomplete="email" required />
+        <input
+          type="email"
+          id="email"
+          placeholder="Enter email"
+          autocomplete="email"
+          required
+        />
       </div>
 
       <div class="form-group">
         <label for="password">Password</label>
-        <input type="password" id="password" placeholder="Enter password" autocomplete="current-password" required />
+        <input
+          type="password"
+          id="password"
+          placeholder="Enter password"
+          autocomplete="current-password"
+          required
+        />
       </div>
 
-      <button type="submit" class="btn btn-block" id="loginBtn">Login</button>
-      <div class="auth-footer" style="margin-top:12px"><a href="/forgot-password.html">Forgot password?</a></div>
+      <button type="submit" class="btn btn-block" id="loginBtn">
+        Login
+      </button>
 
-      <div class="alert" id="message"></div>
+      <div class="auth-footer" style="margin-top:12px">
+        <a href="/forgot-password.html">Forgot password?</a>
+      </div>
+
+      <div class="alert" id="message" role="status" aria-live="polite"></div>
 
       <div class="auth-footer">
         Don't have an account?
@@ -38,6 +56,7 @@
   </div>
 
   <script src="/js/toast.js"></script>
+
   <script>
     const form = document.getElementById('loginForm');
     const emailInput = document.getElementById('email');
@@ -47,14 +66,26 @@
 
     function showMessage(text, success = false) {
       messageEl.textContent = text || '';
-      messageEl.className = 'alert ' + (success ? 'alert-success' : 'alert-error');
+      messageEl.className =
+        'alert ' + (success ? 'alert-success' : 'alert-error');
     }
 
     function saveAuth(data) {
-      if (data.token) localStorage.setItem('token', data.token);
-      if (data.refresh_token) localStorage.setItem('refresh_token', data.refresh_token);
-      if (data.user) localStorage.setItem('user', JSON.stringify(data.user));
-      if (data.profile) localStorage.setItem('profile', JSON.stringify(data.profile));
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
+
+      if (data.refresh_token) {
+        localStorage.setItem('refresh_token', data.refresh_token);
+      }
+
+      if (data.user) {
+        localStorage.setItem('user', JSON.stringify(data.user));
+      }
+
+      if (data.profile) {
+        localStorage.setItem('profile', JSON.stringify(data.profile));
+      }
     }
 
     function redirectByRole(profile) {
@@ -67,8 +98,8 @@
       }
     }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
 
       const email = emailInput.value.trim().toLowerCase();
       const password = passwordInput.value;
@@ -76,7 +107,7 @@
       showMessage('');
 
       if (!email || !password) {
-        showMessage('Email and password are required');
+        showMessage('Email and password are required.');
         return;
       }
 
@@ -84,35 +115,59 @@
       loginBtn.textContent = 'Logging in...';
 
       try {
-        const res = await fetch('/api/auth/login', {
+        const response = await fetch('/api/auth/login', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json'
+          },
           body: JSON.stringify({ email, password })
         });
 
-        const text = await res.text();
+        const responseText = await response.text();
         let data;
 
         try {
-          data = JSON.parse(text);
+          data = JSON.parse(responseText);
         } catch {
-          throw new Error('Server response: ' + text);
+          throw new Error('Unexpected server response. Please try again.');
         }
 
-        if (!res.ok || !data.success) {
-          throw new Error(data.error || 'Login failed');
+        if (!response.ok || !data.success) {
+          if (
+            data.code === 'EMAIL_NOT_VERIFIED'
+          ) {
+            throw new Error(
+              'Your email is not verified yet. Please check your inbox and verify your email before logging in.'
+            );
+          }
+
+          throw new Error(data.error || 'Login failed.');
         }
 
         saveAuth(data);
-        showMessage('Login successful', true); if(window.showToast)showToast('Login successful','success');
 
-        setTimeout(() => {
-          redirectByRole(data.profile);
-        }, 500);
+        showMessage('Login successful. Redirecting...', true);
+
+        if (window.showToast) {
+          window.showToast('Login successful', 'success');
+        }
+
+        redirectByRole(data.profile);
 
       } catch (error) {
         console.error('Login error:', error);
-        showMessage(error.message || 'Something went wrong'); if(window.showToast)showToast(error.message || 'Something went wrong','error');
+
+        showMessage(
+          error.message || 'Something went wrong. Please try again.'
+        );
+
+        if (window.showToast) {
+          window.showToast(
+            error.message || 'Login failed',
+            'error'
+          );
+        }
+
       } finally {
         loginBtn.disabled = false;
         loginBtn.textContent = 'Login';
