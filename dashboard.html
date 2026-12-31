@@ -37,18 +37,45 @@
       </header>
 
       <section class="pt-hero-card">
-        <div class="pt-hero-copy"><span class="pt-kicker">PRIMETRADE OVERVIEW</span><h2>Build your portfolio with clarity.</h2><p>Track your balance, review activity and manage your account from one place.</p><a class="pt-hero-link" href="/products.html">Explore investment plans <span>↗</span></a></div>
+        <div class="pt-hero-copy">
+          <span class="pt-kicker">PRIMETRADE OVERVIEW</span>
+          <h2>Build your portfolio with clarity.</h2>
+          <p>Track your balance, review activity and manage your account from one place.</p>
+          <a class="pt-hero-link" href="/products.html">Explore investment plans <span>↗</span></a>
+        </div>
         <img src="/assets/illustrations/bull-market.svg" alt="Abstract bull market growth illustration" class="pt-hero-art">
       </section>
+
       <div class="content">
+
+        <!-- Signup Bonus Banner -->
+        <section id="signupBonusBanner" class="card" hidden>
+          <div>
+            <h3>Get Your Rs. 200 Signup Bonus!</h3>
+            <p>
+              Complete your profile with your full name, address and WhatsApp
+              number to receive your one-time Rs. 200 signup bonus.
+            </p>
+            <a href="/profile.html" class="btn btn-primary">Complete My Profile</a>
+          </div>
+        </section>
+
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-label">Balance</div>
             <div class="stat-value" id="balance">Rs 0</div>
           </div>
 
-          <div class="stat-card"><div class="stat-label">Held Balance</div><div class="stat-value" id="heldBalance">Rs 0</div></div>
-          <div class="stat-card"><div class="stat-label">Total Balance</div><div class="stat-value" id="totalBalance">Rs 0</div></div>
+          <div class="stat-card">
+            <div class="stat-label">Held Balance</div>
+            <div class="stat-value" id="heldBalance">Rs 0</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Total Balance</div>
+            <div class="stat-value" id="totalBalance">Rs 0</div>
+          </div>
+
           <div class="stat-card">
             <div class="stat-label">Total Deposits</div>
             <div class="stat-value" id="totalInvested">Rs 0</div>
@@ -66,9 +93,26 @@
         </div>
 
         <div class="card">
-          <div class="card-header"><div class="card-title">My Rewards & Bonuses</div></div>
-          <div class="table-wrap"><table><thead><tr><th>Reward</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody id="rewardLedger"><tr><td colspan="4">Loading rewards…</td></tr></tbody></table></div>
+          <div class="card-header">
+            <div class="card-title">My Rewards & Bonuses</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reward</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="rewardLedger">
+                <tr><td colspan="4">Loading rewards…</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">Recent Orders</div>
@@ -87,24 +131,31 @@
                 </tr>
               </thead>
               <tbody id="recentOrders">
-                <tr>
-                  <td colspan="5" class="loading">Loading...</td>
-                </tr>
+                <tr><td colspan="5" class="loading">Loading...</td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </div>
-      <section class="card instructions-card" data-instruction-key="support_message"><h3>Account Instructions</h3><ul><li>Keep your registered email and WhatsApp number up to date.</li><li>Never share your password, reset link or account verification codes with anyone.</li><li>Review your available balance and held balance before placing a purchase or requesting a withdrawal.</li><li>Contact Support if you notice an unfamiliar transaction or incorrect account information.</li></ul></section>
+
+      <section class="card instructions-card" data-instruction-key="support_message">
+        <h3>Account Instructions</h3>
+        <ul>
+          <li>Keep your registered email and WhatsApp number up to date.</li>
+          <li>Never share your password, reset link or account verification codes with anyone.</li>
+          <li>Review your available balance and held balance before placing a purchase or requesting a withdrawal.</li>
+          <li>Contact Support if you notice an unfamiliar transaction or incorrect account information.</li>
+        </ul>
+      </section>
     </main>
   </div>
 
   <script src="/js/toast.js"></script>
-  <script src="/js/auth.js"></script><script src="/js/notifications.js"></script>
-<script src="/js/dashboard.js"></script>
-
-<script src="/js/page-instructions.js"></script>
-<script src="/js/mobile-nav.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/notifications.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script src="/js/page-instructions.js"></script>
+  <script src="/js/mobile-nav.js"></script>
   <script src="/js/pwa.js"></script>
 </body>
 </html>

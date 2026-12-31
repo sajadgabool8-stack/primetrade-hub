@@ -1,261 +1,320 @@
-document.addEventListener('DOMContentLoaded', async () => {
-  if (!requireAdmin()) return;
-
-  document.getElementById('adminEmail').textContent =
-    getUser().email || 'Admin';
-
-  document.getElementById('logoutBtn').addEventListener('click', logout);
-  document.getElementById('paymentForm').addEventListener('submit', savePaymentAccount);
-
-  await loadPaymentAccounts();
-});
-
-async function loadPaymentAccounts() {
-  const tbody = document.getElementById('paymentAccountsBody');
-
-  try {
-    const response = await adminRequest('/api/admin/payment-accounts');
-    const result = await response.json();
-
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Could not load accounts');
-    }
-
-    tbody.innerHTML = (result.accounts || []).map(account => `
-      <tr>
-        <td>${escapeHtml(account.method)}</td>
-        <td>${escapeHtml(account.account_title)}</td>
-        <td>${escapeHtml(account.account_number || account.usdt_address || '—')}</td>
-        <td>
-          ${Number(account.daily_limit || 0) > 0
-            ? 'Rs ' + Number(account.daily_limit).toLocaleString()
-            : 'Unlimited'}
-        </td>
-        <td>Rs ${Number(account.used_today || 0).toLocaleString()}</td>
-        <td>
-          ${escapeHtml(account.available_from || 'Any')}
-          –
-          ${escapeHtml(account.available_until || 'time')}
-        </td>
-        <td>
-          <span class="badge ${account.is_active ? 'badge-success' : 'badge-danger'}">
-            ${account.is_active ? 'Active' : 'Inactive'}
-          </span>
-
-          <button class="btn btn-secondary btn-sm"
-            onclick="toggleAccount('${escapeHtml(account.id)}', ${!account.is_active})">
-            ${account.is_active ? 'Deactivate' : 'Activate'}
-          </button>
-
-          <button class="btn btn-secondary btn-sm"
-            onclick="editAccount('${escapeHtml(account.id)}')">
-            Edit
-          </button>
-
-          <button class="btn btn-secondary btn-sm"
-            onclick="resetAccountLimit('${escapeHtml(account.id)}')">
-            Reset limit
-          </button>
-        </td>
-      </tr>
-    `).join('') || `
-      <tr>
-        <td colspan="7" class="loading">
-          No payment accounts configured
-        </td>
-      </tr>
-    `;
-
-  } catch (error) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="7" class="loading">
-          ${escapeHtml(error.message)}
-        </td>
-      </tr>
-    `;
-  }
-}
-
-async function savePaymentAccount(event) {
-  event.preventDefault();
-
-  const button = document.getElementById('paymentBtn');
-  const message = document.getElementById('message');
+document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('paymentForm');
+  const message = document.getElementById('message');
+  const paymentBtn = document.getElementById('paymentBtn');
+  const accountsBody = document.getElementById('paymentAccountsBody');
+  const qrInput = document.getElementById('qrImage');
+  const qrPreview = document.getElementById('qrPreview');
+  const qrCode = document.getElementById('qrCode');
+  const removeQrBtn = document.getElementById('removeQrBtn');
+  const cancelEditBtn = document.getElementById('cancelEditBtn');
 
-  button.disabled = true;
-  button.textContent = 'Saving…';
-  message.textContent = '';
-  message.className = 'alert';
+  let editingId = null;
+  let removeExistingQr = false;
 
-  try {
-    const payload = {
-      id: form.dataset.editId || undefined,
-      method: document.getElementById('method').value,
-      account_title: document.getElementById('accountTitle').value.trim(),
-      account_number: document.getElementById('accountNumber').value.trim(),
-      bank_name: document.getElementById('bankName').value.trim(),
-      iban: document.getElementById('iban').value.trim(),
-      qr_code: document.getElementById('qrCode').value.trim(),
-      bonus_percent: Number(document.getElementById('bonusPercent').value || 0),
-      mobile_number: document.getElementById('mobileNumber').value.trim(),
-      network: document.getElementById('network').value.trim(),
-      usdt_address: document.getElementById('usdtAddress').value.trim(),
-      instructions: document.getElementById('instructions').value.trim(),
-      daily_limit: Number(document.getElementById('dailyLimit').value || 0),
-      available_from: document.getElementById('availableFrom').value || null,
-      available_until: document.getElementById('availableUntil').value || null,
-      is_active: form.dataset.editId
-        ? form.dataset.editActive === 'true'
-        : true
-    };
+  const $ = id => document.getElementById(id);
 
-    const response = await adminRequest('/api/admin/payment-accounts', {
-      method: 'POST',
-      body: JSON.stringify(payload)
+  function alertMessage(text, type = 'info') {
+    message.textContent = text;
+    message.className = `alert ${type}`;
+  }
+
+  function clearMessage() {
+    message.textContent = '';
+    message.className = 'alert';
+  }
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      credentials: 'include',
+      ...options,
+      headers: {
+        ...(options.body instanceof FormData
+          ? {}
+          : { 'Content-Type': 'application/json' }),
+        ...(options.headers || {})
+      }
     });
 
-    const result = await response.json();
+    const data = await response.json().catch(() => ({}));
 
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Could not save account');
+    if (!response.ok || data.success === false) {
+      throw new Error(data.error || 'Request failed');
     }
 
-    message.textContent = 'Payment account saved.';
-    showToast('Payment account saved', 'success');
-    message.classList.add('alert-success');
+    return data;
+  }
 
+  function showQrPreview(src) {
+    if (!src) {
+      qrPreview.removeAttribute('src');
+      qrPreview.style.display = 'none';
+      return;
+    }
+
+    qrPreview.src = src;
+    qrPreview.style.display = 'block';
+  }
+
+  function resetForm() {
     form.reset();
-    delete form.dataset.editId;
-    delete form.dataset.editActive;
-
-    button.textContent = 'Save account';
-
-    await loadPaymentAccounts();
-
-  } catch (error) {
-    message.textContent = error.message;
-    showToast(error.message, 'error');
-    message.classList.add('alert-error');
-
-  } finally {
-    button.disabled = false;
-    button.textContent = 'Save account';
+    editingId = null;
+    removeExistingQr = false;
+    qrCode.value = '';
+    qrInput.value = '';
+    showQrPreview('');
+    paymentBtn.textContent = 'Save account';
+    cancelEditBtn.hidden = true;
+    clearMessage();
   }
-}
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[c]));
-}
+  qrInput.addEventListener('change', () => {
+    const file = qrInput.files[0];
 
-async function editAccount(id) {
-  try {
-    const response = await adminRequest('/api/admin/payment-accounts');
-    const result = await response.json();
+    if (!file) return;
 
-    const account = (result.accounts || []).find(
-      item => String(item.id) === String(id)
-    );
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
 
-    if (!account) {
-      throw new Error('Account not found');
+    if (!allowed.includes(file.type)) {
+      alertMessage('Only JPG, PNG or WEBP images are allowed.', 'error');
+      qrInput.value = '';
+      return;
     }
 
-    const form = document.getElementById('paymentForm');
-
-    form.dataset.editId = account.id;
-    form.dataset.editActive = String(account.is_active);
-
-    document.getElementById('method').value = account.method || '';
-    document.getElementById('accountTitle').value = account.account_title || '';
-    document.getElementById('accountNumber').value = account.account_number || '';
-    document.getElementById('bankName').value = account.bank_name || '';
-    document.getElementById('iban').value = account.iban || '';
-    document.getElementById('qrCode').value = account.qr_code || '';
-    document.getElementById('bonusPercent').value = account.bonus_percent || 0;
-    document.getElementById('mobileNumber').value = account.mobile_number || '';
-    document.getElementById('network').value = account.network || '';
-    document.getElementById('usdtAddress').value = account.usdt_address || '';
-    document.getElementById('instructions').value = account.instructions || '';
-    document.getElementById('dailyLimit').value = account.daily_limit || 0;
-    document.getElementById('availableFrom').value =
-      account.available_from ? String(account.available_from).slice(0, 5) : '';
-    document.getElementById('availableUntil').value =
-      account.available_until ? String(account.available_until).slice(0, 5) : '';
-
-    document.getElementById('paymentBtn').textContent = 'Update account';
-
-    form.scrollIntoView({ behavior: 'smooth' });
-
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
-}
-
-async function toggleAccount(id, active) {
-  try {
-    const response = await adminRequest('/api/admin/payment-accounts');
-    const result = await response.json();
-
-    const account = (result.accounts || []).find(
-      item => String(item.id) === String(id)
-    );
-
-    if (!account) {
-      throw new Error('Account not found');
+    if (file.size > 2 * 1024 * 1024) {
+      alertMessage('QR image must be 2 MB or smaller.', 'error');
+      qrInput.value = '';
+      return;
     }
 
-    const payload = {
-      ...account,
-      is_active: active
-    };
+    removeExistingQr = false;
+    showQrPreview(URL.createObjectURL(file));
+    clearMessage();
+  });
 
-    const saveResponse = await adminRequest('/api/admin/payment-accounts', {
-      method: 'POST',
-      body: JSON.stringify(payload)
+  removeQrBtn.addEventListener('click', () => {
+    qrInput.value = '';
+    qrCode.value = '';
+    removeExistingQr = true;
+    showQrPreview('');
+  });
+
+  cancelEditBtn.addEventListener('click', resetForm);
+
+  async function uploadQr(file) {
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read QR image'));
+
+      reader.readAsDataURL(file);
     });
 
-    const saveResult = await saveResponse.json();
-
-    if (!saveResponse.ok || !saveResult.success) {
-      throw new Error(saveResult.error || 'Could not update account');
-    }
-
-    showToast('Payment account updated', 'success');
-    await loadPaymentAccounts();
-
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
-}
-
-async function resetAccountLimit(id) {
-  try {
-    const response = await adminRequest('/api/admin/payment-accounts', {
+    const result = await api('/api/admin/payment-qr-upload', {
       method: 'POST',
-      body: JSON.stringify({
-        action: 'reset_limit',
-        id: id
-      })
+      body: JSON.stringify({ file_data: base64 })
     });
 
-    const result = await response.json();
-
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Could not reset limit');
-    }
-
-    showToast('Daily limit reset', 'success');
-    await loadPaymentAccounts();
-
-  } catch (error) {
-    showToast(error.message, 'error');
+    return result.path;
   }
-}
+
+  async function loadAccounts() {
+    try {
+      const result = await api('/api/admin/payment-accounts');
+
+      const accounts = result.accounts || [];
+
+      if (!accounts.length) {
+        accountsBody.innerHTML =
+          '<tr><td colspan="8">No payment accounts found.</td></tr>';
+        return;
+      }
+
+      accountsBody.innerHTML = accounts.map(account => `
+        <tr>
+          <td>${escapeHtml(account.method)}</td>
+          <td>${escapeHtml(account.account_title)}</td>
+          <td>${escapeHtml(account.account_number || account.mobile_number || account.usdt_address || '-')}</td>
+          <td>${account.qr_code ? 'Uploaded' : 'No QR'}</td>
+          <td>${Number(account.daily_limit || 0).toLocaleString()}</td>
+          <td>${Number(account.used_today || 0).toLocaleString()}</td>
+          <td>${escapeHtml((account.available_from || '-') + ' – ' + (account.available_until || '-'))}</td>
+          <td>
+            <span>${account.is_active ? 'Active' : 'Inactive'}</span>
+            <button class="btn btn-secondary" data-edit="${account.id}">Edit</button>
+            <button class="btn btn-secondary" data-toggle="${account.id}" data-active="${account.is_active}">
+              ${account.is_active ? 'Deactivate' : 'Activate'}
+            </button>
+            <button class="btn btn-secondary" data-reset="${account.id}">Reset limit</button>
+          </td>
+        </tr>
+      `).join('');
+
+    } catch (error) {
+      accountsBody.innerHTML =
+        `<tr><td colspan="8">${escapeHtml(error.message)}</td></tr>`;
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[char]);
+  }
+
+  function editAccount(account) {
+    editingId = account.id;
+    removeExistingQr = false;
+
+    $('method').value = account.method || '';
+    $('accountTitle').value = account.account_title || '';
+    $('accountNumber').value = account.account_number || '';
+    $('bankName').value = account.bank_name || '';
+    $('iban').value = account.iban || '';
+    $('bonusPercent').value = account.bonus_percent || 0;
+    $('mobileNumber').value = account.mobile_number || '';
+    $('network').value = account.network || '';
+    $('usdtAddress').value = account.usdt_address || '';
+    $('dailyLimit').value = account.daily_limit || 0;
+    $('availableFrom').value = account.available_from || '';
+    $('availableUntil').value = account.available_until || '';
+    $('instructions').value = account.instructions || '';
+
+    qrCode.value = account.qr_code || '';
+    qrInput.value = '';
+
+    // The QR path is retained when editing an account.
+    // The image preview is shown when the stored value is a usable URL.
+    showQrPreview(
+      account.qr_code && /^https?:\/\//i.test(account.qr_code)
+        ? account.qr_code
+        : ''
+    );
+
+    paymentBtn.textContent = 'Update account';
+    cancelEditBtn.hidden = false;
+    clearMessage();
+
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  accountsBody.addEventListener('click', async event => {
+    const editId = event.target.dataset.edit;
+    const toggleId = event.target.dataset.toggle;
+    const resetId = event.target.dataset.reset;
+
+    try {
+      if (editId) {
+        const result = await api('/api/admin/payment-accounts');
+        const account = (result.accounts || []).find(a => a.id === editId);
+
+        if (account) editAccount(account);
+      }
+
+      if (toggleId) {
+        const active = event.target.dataset.active === 'true';
+
+        const result = await api('/api/admin/payment-accounts', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: toggleId,
+            action: 'toggle',
+            is_active: !active
+          })
+        });
+
+        await loadAccounts();
+      }
+
+      if (resetId) {
+        await api('/api/admin/payment-accounts', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: resetId,
+            action: 'reset_limit'
+          })
+        });
+
+        await loadAccounts();
+      }
+    } catch (error) {
+      alertMessage(error.message, 'error');
+    }
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+
+    paymentBtn.disabled = true;
+    paymentBtn.textContent = 'Saving...';
+    clearMessage();
+
+    try {
+      let qrPath = qrCode.value || null;
+
+      if (qrInput.files[0]) {
+        alertMessage('Uploading QR image...', 'info');
+        qrPath = await uploadQr(qrInput.files[0]);
+      } else if (removeExistingQr) {
+        qrPath = null;
+      }
+
+      const payload = {
+        id: editingId,
+        method: $('method').value,
+        account_title: $('accountTitle').value.trim(),
+        account_number: $('accountNumber').value.trim(),
+        bank_name: $('bankName').value.trim(),
+        iban: $('iban').value.trim(),
+        bonus_percent: Number($('bonusPercent').value || 0),
+        mobile_number: $('mobileNumber').value.trim(),
+        network: $('network').value.trim(),
+        usdt_address: $('usdtAddress').value.trim(),
+        qr_code: qrPath,
+        daily_limit: Number($('dailyLimit').value || 0),
+        available_from: $('availableFrom').value || null,
+        available_until: $('availableUntil').value || null,
+        instructions: $('instructions').value.trim(),
+        is_active: true
+      };
+
+      await api('/api/admin/payment-accounts', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      alertMessage('Payment account saved successfully.', 'success');
+      resetForm();
+      await loadAccounts();
+
+    } catch (error) {
+      alertMessage(error.message, 'error');
+    } finally {
+      paymentBtn.disabled = false;
+      paymentBtn.textContent = editingId ? 'Update account' : 'Save account';
+    }
+  });
+
+  // Existing admin authentication and logout behavior.
+  if (typeof requireAdmin === 'function') {
+    requireAdmin();
+  }
+
+  const email = localStorage.getItem('adminEmail');
+  if (email && $('adminEmail')) $('adminEmail').textContent = email;
+
+  const logoutBtn = $('logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
+      if (typeof adminLogout === 'function') adminLogout();
+      else window.location.href = '../login.html';
+    });
+  }
+
+  loadAccounts();
+});

@@ -12,16 +12,19 @@
 
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade</span></div>
-      <a href="/dashboard.html" class="nav-link"><span class="nav-icon" aria-hidden="true">▦</span><span>Dashboard</span></a>
-      <a href="/products.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a>
-      <a href="/orders.html" class="nav-link"><span class="nav-icon" aria-hidden="true">⇄</span><span>My Orders</span></a>
-      <a href="/deposit.html" class="nav-link active"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposit</span></a>
-      <a href="/withdraw.html" class="nav-link"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdraw</span></a>
-      <a href="/referral.html" class="nav-link"><span class="nav-icon" aria-hidden="true">♧</span><span>Referral</span></a>
-      <a href="/profile.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◎</span><span>Profile</span></a>
-      <a href="/messages.html" class="nav-link"><span class="nav-icon" aria-hidden="true">✉</span><span>Messages</span></a>
-      <a href="/support.html" class="nav-link"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a>
+      <div class="sidebar-logo">
+        <span class="brand-mark">PT</span>
+        <span>PrimeTrade</span>
+      </div>
+      <a href="/dashboard.html" class="nav-link"><span class="nav-icon">▦</span><span>Dashboard</span></a>
+      <a href="/products.html" class="nav-link"><span class="nav-icon">◈</span><span>Products</span></a>
+      <a href="/orders.html" class="nav-link"><span class="nav-icon">⇄</span><span>My Orders</span></a>
+      <a href="/deposit.html" class="nav-link active"><span class="nav-icon">↓</span><span>Deposit</span></a>
+      <a href="/withdraw.html" class="nav-link"><span class="nav-icon">↑</span><span>Withdraw</span></a>
+      <a href="/referral.html" class="nav-link"><span class="nav-icon">♧</span><span>Referral</span></a>
+      <a href="/profile.html" class="nav-link"><span class="nav-icon">◎</span><span>Profile</span></a>
+      <a href="/messages.html" class="nav-link"><span class="nav-icon">✉</span><span>Messages</span></a>
+      <a href="/support.html" class="nav-link"><span class="nav-icon">◌</span><span>Support</span></a>
     </aside>
 
     <main class="main">
@@ -35,47 +38,200 @@
       </header>
 
       <div class="content">
-        <section class="pt-mini-hero"><img src="/assets/illustrations/wallet.svg" alt="Digital wallet illustration"><div><span class="pt-kicker">WALLET CENTER</span><h2>Manage your funds securely</h2><p>Submit your deposit details and follow the request status from your history.</p></div></section>
-        <div class="wallet-shortcuts"><a class="btn" href="/deposit.html" aria-current="page">＋ Deposit</a><a class="btn btn-secondary" href="/withdraw.html">↗ Withdraw</a></div>
-        <div class="card">
+
+        <section class="pt-mini-hero">
+          <img src="/assets/illustrations/wallet.svg" alt="Digital wallet illustration">
+          <div>
+            <span class="pt-kicker">WALLET CENTER</span>
+            <h2>Manage your funds securely</h2>
+            <p>Make a deposit, verify recipient details and track your deposit requests.</p>
+          </div>
+        </section>
+
+        <div class="wallet-shortcuts">
+          <a class="btn" href="/deposit.html" aria-current="page">＋ Deposit</a>
+          <a class="btn btn-secondary" href="/withdraw.html">↗ Withdraw</a>
+        </div>
+
+        <!-- ACTIVE DEPOSIT CAMPAIGN -->
+        <section class="card" id="depositCampaignCard" hidden>
           <div class="card-header">
-            <div class="card-title">Make a Deposit Request</div>
+            <h2 class="card-title">Active Deposit Campaign</h2>
+            <span class="badge badge-success" id="campaignStatus">Active</span>
+          </div>
+
+          <h3 id="campaignName">Deposit Bonus Campaign</h3>
+          <p id="campaignDescription">Deposit during the active campaign to qualify for a bonus.</p>
+
+          <div class="notice" id="campaignEligibility">
+            Enter your deposit amount to check your campaign bonus.
+          </div>
+        </section>
+
+        <!-- DEPOSIT FORM -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Make a Deposit Request</h2>
           </div>
 
           <form id="depositForm">
+
             <div class="form-group">
               <label for="depositAmount">Deposit Amount (Rs)</label>
-              <input type="number" id="depositAmount" min="100" required />
+              <input
+                type="number"
+                id="depositAmount"
+                min="100"
+                step="0.01"
+                placeholder="Enter deposit amount"
+                required
+              />
             </div>
 
+            <!-- PAYMENT ACCOUNT SELECTION -->
             <div class="form-group">
               <label for="paymentMethod">Payment Method</label>
-              <select id="paymentMethod" required><option value="">Loading payment methods…</option></select>
-              <div class="payment-instructions" id="paymentAccountInfo" aria-live="polite"></div>
+              <select id="paymentMethod" required>
+                <option value="">Loading payment methods…</option>
+              </select>
+            </div>
+
+            <!-- RECIPIENT DETAILS -->
+            <section class="payment-instructions" id="paymentAccountInfo" aria-live="polite">
+              <h3>Payment Recipient Details</h3>
+              <p>Select a payment method to view its recipient details.</p>
+            </section>
+
+            <!-- QR CODE DISPLAY -->
+            <section class="card" id="paymentQrSection" hidden>
+              <h3>Scan Recipient QR Code</h3>
+              <p>Scan the QR code using your payment app, if available.</p>
+              <div class="payment-qr-container">
+                <img
+                  id="paymentQrImage"
+                  src=""
+                  alt="Recipient payment QR code"
+                  hidden
+                />
+              </div>
+            </section>
+
+            <!-- BONUS CALCULATION -->
+            <section class="card" id="depositBonusDetails">
+              <h3>Deposit Bonus Calculation</h3>
+
+              <div class="form-group">
+                <label>Campaign Name</label>
+                <div id="previewCampaignName">No active campaign</div>
+              </div>
+
+              <div class="form-group">
+                <label>Actual Deposit Amount</label>
+                <div id="previewDepositAmount">Rs. 0.00</div>
+              </div>
+
+              <div class="form-group">
+                <label>Bonus Percentage</label>
+                <div id="previewBonusPercent">0%</div>
+              </div>
+
+              <div class="form-group">
+                <label>Deposit Bonus Amount</label>
+                <div id="previewBonusAmount">Rs. 0.00</div>
+              </div>
+
+              <div class="form-group">
+                <label>Expected Total After Approval</label>
+                <strong id="previewTotalAmount">Rs. 0.00</strong>
+              </div>
+
+              <p class="notice" id="depositBonusPreview" aria-live="polite">
+                Enter your deposit amount to calculate the available bonus.
+                Bonus is credited only after admin approval.
+              </p>
+            </section>
+
+            <!-- TRANSACTION DETAILS -->
+            <div class="form-group">
+              <label for="transactionId">Transaction ID / Reference Number</label>
+              <input
+                type="text"
+                id="transactionId"
+                placeholder="Enter payment transaction ID"
+                required
+              />
             </div>
 
             <div class="form-group">
-              <label for="transactionId">Transaction ID</label>
-              <input type="text" id="transactionId" required />
+              <label for="depositScreenshot">Payment Screenshot (JPG, PNG or WEBP · max 2 MB)</label>
+              <input
+                type="file"
+                id="depositScreenshot"
+                accept="image/jpeg,image/png,image/webp"
+                required
+              />
             </div>
-            <div class="form-group"><label for="depositScreenshot">Payment screenshot (JPG, PNG or WEBP · max 2 MB)</label><input type="file" id="depositScreenshot" accept="image/jpeg,image/png,image/webp" required></div>
 
-            <div class="notice" id="depositBonusPreview">Deposit bonus will be calculated using current account settings.</div>
-            <button type="submit" class="btn btn-block" id="depositBtn">Submit Deposit Request</button>
-            <div class="alert" id="message"></div>
+            <button type="submit" class="btn btn-block" id="depositBtn">
+              Submit Deposit Request
+            </button>
+
+            <div class="alert" id="message" aria-live="polite"></div>
+
           </form>
-        </div>
-        <section class="card"><div class="card-header"><h2 class="card-title">Deposit History</h2></div><div class="table-wrap"><table><thead><tr><th>Amount</th><th>Bonus</th><th>Payment method</th><th>Transaction ID</th><th>Status</th><th>Date</th></tr></thead><tbody id="depositHistory"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+        </section>
+
+        <!-- DEPOSIT HISTORY -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Deposit History</h2>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Amount</th>
+                  <th>Bonus</th>
+                  <th>Payment Method</th>
+                  <th>Transaction ID</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="depositHistory">
+                <tr>
+                  <td colspan="6">Loading…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
       </div>
-      <section class="card instructions-card" data-instruction-key="deposit_instructions"><h3>Deposit Instructions</h3><ul><li>Select an active payment account shown on this page and verify its details before sending funds.</li><li>Transfer the exact amount to the selected account and enter the correct transaction/reference ID.</li><li>Submit one request per completed transfer. Do not submit a request before making the payment.</li><li>Deposits remain pending until an administrator verifies the incoming payment. Do not send funds to account details received outside the website.</li></ul></section>
+
+      <section class="card instructions-card" data-instruction-key="deposit_instructions">
+        <h3>Deposit Instructions</h3>
+        <ul>
+          <li>Select an active payment account and carefully verify the recipient details.</li>
+          <li>Transfer the exact amount to the selected recipient account.</li>
+          <li>Enter the correct transaction ID and upload your payment screenshot.</li>
+          <li>Submit one request for each completed transfer.</li>
+          <li>Your deposit and eligible campaign bonus remain pending until an administrator approves the deposit.</li>
+          <li>Never send funds to account details received outside the official website.</li>
+        </ul>
+      </section>
+
     </main>
   </div>
 
   <script src="/js/toast.js"></script>
-  <script src="/js/auth.js"></script><script src="/js/notifications.js"></script>
-<script src="/js/deposit.js"></script>
-<script src="/js/page-instructions.js"></script>
-<script src="/js/mobile-nav.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/notifications.js"></script>
+  <script src="/js/deposit.js"></script>
+  <script src="/js/page-instructions.js"></script>
+  <script src="/js/mobile-nav.js"></script>
   <script src="/js/pwa.js"></script>
+
 </body>
 </html>

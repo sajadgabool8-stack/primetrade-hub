@@ -1,4 +1,231 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Payment accounts · PrimeTrade Admin</title><link rel="stylesheet" href="../css/style.css"></head>
-<body><div class="app"><aside class="sidebar" id="sidebar"><div class="sidebar-logo"><span class="brand-mark">PT</span><span>PrimeTrade <small>ADMIN</small></span></div><a class="nav-link" href="index.html"><span class="nav-icon" aria-hidden="true">▦</span><span>Overview</span></a><a class="nav-link" href="users.html"><span class="nav-icon" aria-hidden="true">♙</span><span>Users</span></a><a class="nav-link" href="products.html"><span class="nav-icon" aria-hidden="true">◈</span><span>Products</span></a><a class="nav-link" href="orders.html"><span class="nav-icon" aria-hidden="true">⇄</span><span>Orders</span></a><a class="nav-link" href="deposits.html"><span class="nav-icon" aria-hidden="true">↓</span><span>Deposits</span></a><a class="nav-link" href="withdrawals.html"><span class="nav-icon" aria-hidden="true">↑</span><span>Withdrawals</span></a><a class="nav-link active" href="payment.html"><span class="nav-icon" aria-hidden="true">▣</span><span>Payment accounts</span></a><a class="nav-link" href="referrals.html"><span class="nav-icon" aria-hidden="true">♧</span><span>Referrals</span></a><a class="nav-link" href="support.html"><span class="nav-icon" aria-hidden="true">◌</span><span>Support</span></a><a class="nav-link" href="settings.html"><span class="nav-icon" aria-hidden="true">⚙</span><span>Settings</span></a><a class="nav-link" href="messages.html"><span class="nav-icon">✉</span><span>Messages</span></a></aside>
-<main class="main"><header class="topbar"><button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button><div><p class="eyebrow">PAYMENT CONFIGURATION</p><h1>Payment accounts</h1></div><div class="user-info"><span id="adminEmail">Admin</span><button class="btn btn-secondary" id="logoutBtn">Logout</button></div></header><div class="content"><section class="card"><p class="eyebrow">NEW DESTINATION</p><h2 class="card-title">Add payment account</h2><form id="paymentForm"><div class="form-grid"><div class="form-group"><label for="method">Method</label><select id="method" required><option value="">Select method</option><option value="JazzCash">JazzCash</option><option value="Easypaisa">Easypaisa</option><option value="Bank Transfer">Bank Transfer</option><option value="USDT">USDT</option></select></div><div class="form-group"><label for="accountTitle">Account title</label><input id="accountTitle" required></div><div class="form-group"><label for="accountNumber">Account / wallet number</label><input id="accountNumber"></div><div class="form-group"><label for="bankName">Bank name</label><input id="bankName"></div><div class="form-group"><label for="iban">IBAN</label><input id="iban"></div><div class="form-group"><label for="qrCode">QR code image URL</label><input id="qrCode" type="url"></div><div class="form-group"><label for="bonusPercent">Deposit bonus (%)</label><input id="bonusPercent" type="number" min="0" max="100" step="0.01" value="0"></div><div class="form-group"><label for="mobileNumber">Mobile number</label><input id="mobileNumber"></div><div class="form-group"><label for="network">USDT network</label><input id="network" placeholder="TRC20 / BEP20"></div><div class="form-group"><label for="usdtAddress">USDT wallet address</label><input id="usdtAddress"></div><div class="form-group"><label for="dailyLimit">Daily limit (0 = unlimited)</label><input id="dailyLimit" type="number" min="0" step="0.01" value="0"></div><div class="form-group"><label for="availableFrom">Available from</label><input id="availableFrom" type="time"></div><div class="form-group"><label for="availableUntil">Available until</label><input id="availableUntil" type="time"></div></div><div class="form-group"><label for="instructions">Instructions</label><textarea id="instructions" rows="3"></textarea></div><button class="btn" id="paymentBtn" type="submit">Save account</button><div class="alert" id="message" aria-live="polite"></div></form></section><section class="card"><div class="card-header"><h2 class="card-title">Configured accounts</h2></div><div class="table-wrap"><table><thead><tr><th>Method</th><th>Title</th><th>Account</th><th>Daily limit</th><th>Used today</th><th>Time window</th><th>Status / action</th></tr></thead><tbody id="paymentAccountsBody"><tr><td colspan="7" class="loading">Loading accounts…</td></tr></tbody></table></div></section></div></main></div><script src="../js/toast.js"></script><script src="../js/admin.js"></script><script src="../js/admin-payment.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment accounts · PrimeTrade Admin</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .qr-upload-box {
+      border: 1px dashed var(--border-color, #64748b);
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 8px;
+    }
+    .qr-preview {
+      display: none;
+      max-width: 180px;
+      max-height: 180px;
+      object-fit: contain;
+      margin-top: 12px;
+      border-radius: 10px;
+      background: #fff;
+      padding: 8px;
+    }
+    .qr-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .qr-note {
+      font-size: 12px;
+      opacity: .75;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <span class="brand-mark">PT</span>
+      <span>PrimeTrade <small>ADMIN</small></span>
+    </div>
+    <a class="nav-link" href="index.html">▦ Overview</a>
+    <a class="nav-link" href="users.html">♙ Users</a>
+    <a class="nav-link" href="products.html">◈ Products</a>
+    <a class="nav-link" href="orders.html">⇄ Orders</a>
+    <a class="nav-link" href="deposits.html">↓ Deposits</a>
+    <a class="nav-link" href="withdrawals.html">↑ Withdrawals</a>
+    <a class="nav-link active" href="payment.html">▣ Payment accounts</a>
+    <a class="nav-link" href="referrals.html">♧ Referrals</a>
+    <a class="nav-link" href="support.html">◌ Support</a>
+    <a class="nav-link" href="settings.html">⚙ Settings</a>
+    <a class="nav-link" href="messages.html">✉ Messages</a>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="menu-toggle"
+        onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+      <div>
+        <p class="eyebrow">PAYMENT CONFIGURATION</p>
+        <h1>Payment accounts</h1>
+      </div>
+      <div class="user-info">
+        <span id="adminEmail">Admin</span>
+        <button class="btn btn-secondary" id="logoutBtn">Logout</button>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <section class="card">
+        <p class="eyebrow">NEW DESTINATION</p>
+        <h2 class="card-title">Add payment account</h2>
+
+        <form id="paymentForm">
+
+          <div class="form-grid">
+
+            <div class="form-group">
+              <label for="method">Method</label>
+              <select id="method" required>
+                <option value="">Select method</option>
+                <option value="JazzCash">JazzCash</option>
+                <option value="Easypaisa">Easypaisa</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="USDT">USDT</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="accountTitle">Account title</label>
+              <input id="accountTitle" required>
+            </div>
+
+            <div class="form-group">
+              <label for="accountNumber">Account / wallet number</label>
+              <input id="accountNumber">
+            </div>
+
+            <div class="form-group">
+              <label for="bankName">Bank name</label>
+              <input id="bankName">
+            </div>
+
+            <div class="form-group">
+              <label for="iban">IBAN</label>
+              <input id="iban">
+            </div>
+
+            <div class="form-group">
+              <label for="bonusPercent">Deposit bonus (%)</label>
+              <input id="bonusPercent" type="number"
+                min="0" max="100" step="0.01" value="0">
+            </div>
+
+            <div class="form-group">
+              <label for="mobileNumber">Mobile number</label>
+              <input id="mobileNumber">
+            </div>
+
+            <div class="form-group">
+              <label for="network">USDT network</label>
+              <input id="network" placeholder="TRC20 / BEP20">
+            </div>
+
+            <div class="form-group">
+              <label for="usdtAddress">USDT wallet address</label>
+              <input id="usdtAddress">
+            </div>
+
+            <div class="form-group">
+              <label for="dailyLimit">Daily limit (0 = unlimited)</label>
+              <input id="dailyLimit" type="number"
+                min="0" step="0.01" value="0">
+            </div>
+
+            <div class="form-group">
+              <label for="availableFrom">Available from</label>
+              <input id="availableFrom" type="time">
+            </div>
+
+            <div class="form-group">
+              <label for="availableUntil">Available until</label>
+              <input id="availableUntil" type="time">
+            </div>
+
+          </div>
+
+          <div class="form-group">
+            <label for="qrImage">Payment QR image</label>
+
+            <div class="qr-upload-box">
+              <input id="qrImage" type="file"
+                accept="image/jpeg,image/png,image/webp">
+
+              <p class="qr-note">
+                JPG, PNG or WEBP. Maximum file size: 2 MB.
+              </p>
+
+              <img id="qrPreview" class="qr-preview"
+                alt="Payment QR preview">
+
+              <div class="qr-actions">
+                <button class="btn btn-secondary" type="button"
+                  id="removeQrBtn">Remove QR</button>
+              </div>
+
+              <input type="hidden" id="qrCode">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="instructions">Instructions</label>
+            <textarea id="instructions" rows="3"></textarea>
+          </div>
+
+          <button class="btn" id="paymentBtn" type="submit">
+            Save account
+          </button>
+
+          <button class="btn btn-secondary" id="cancelEditBtn"
+            type="button" hidden>
+            Cancel edit
+          </button>
+
+          <div class="alert" id="message" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Configured accounts</h2>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Title</th>
+                <th>Account</th>
+                <th>QR</th>
+                <th>Daily limit</th>
+                <th>Used today</th>
+                <th>Time window</th>
+                <th>Status / action</th>
+              </tr>
+            </thead>
+            <tbody id="paymentAccountsBody">
+              <tr>
+                <td colspan="8" class="loading">Loading accounts…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script src="../js/toast.js"></script>
+<script src="../js/admin.js"></script>
+<script src="../js/admin-payment.js"></script>
+</body>
+</html>
