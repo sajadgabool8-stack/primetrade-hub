@@ -30,21 +30,20 @@ module.exports = async (req, res) => {
       });
     }
 
-    const client = supabaseAdmin || supabase;
-
-    const { data, error } = await client.auth.signInWithPassword({
+    // IMPORTANT: Authenticate with the public anon client.
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password
     });
 
     if (error) {
-      const errorCode = String(error.code || '').toLowerCase();
-      const errorMessage = String(error.message || '').toLowerCase();
+      const code = String(error.code || '').toLowerCase();
+      const message = String(error.message || '').toLowerCase();
 
       if (
-        errorCode === 'email_not_confirmed' ||
-        errorMessage.includes('email not confirmed') ||
-        errorMessage.includes('email_not_confirmed')
+        code === 'email_not_confirmed' ||
+        message.includes('email not confirmed') ||
+        message.includes('email_not_confirmed')
       ) {
         return sendJson(res, 403, {
           success: false,
@@ -53,20 +52,21 @@ module.exports = async (req, res) => {
         });
       }
 
+      console.error('LOGIN AUTH ERROR:', code, error.message);
+
       return sendJson(res, 401, {
         success: false,
         error: 'Invalid email or password'
       });
     }
 
-    if (!data?.user) {
+    if (!data?.user || !data?.session) {
       return sendJson(res, 401, {
         success: false,
         error: 'Invalid email or password'
       });
     }
 
-    // Additional verification check
     if (!data.user.email_confirmed_at) {
       return sendJson(res, 403, {
         success: false,
@@ -75,7 +75,10 @@ module.exports = async (req, res) => {
       });
     }
 
-    const { data: profile, error: profileError } = await client
+    // Use admin client only for reading the user's profile.
+    const profileClient = supabaseAdmin || supabase;
+
+    const { data: profile, error: profileError } = await profileClient
       .from('profiles')
       .select('*')
       .eq('id', data.user.id)
@@ -99,13 +102,14 @@ module.exports = async (req, res) => {
 
     return sendJson(res, 200, {
       success: true,
-      token: data.session?.access_token,
-      refresh_token: data.session?.refresh_token,
+      token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
       user: data.user,
       profile
     });
 
   } catch (error) {
+    console.error('LOGIN API ERROR:', error);
     return handleError(res, error);
   }
 };
