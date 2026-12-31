@@ -5,8 +5,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const emailElement = document.getElementById('userEmail');
   const logoutButton = document.getElementById('logoutBtn');
 
-  if (emailElement) emailElement.textContent = user.email || 'User';
-  if (logoutButton) logoutButton.addEventListener('click', logout);
+  if (emailElement) {
+    emailElement.textContent = user.email || 'User';
+  }
+
+  if (logoutButton) {
+    logoutButton.addEventListener('click', logout);
+  }
 
   await loadReferralData();
 });
@@ -29,11 +34,15 @@ function referralMoney(value) {
 }
 
 function referralStatusLabel(status) {
-  if (status === 'paid') return 'Bonus Successfully Added';
-  if (status === 'pending') return 'Pending — 2 orders required';
-  if (status === 'eligible') return 'Eligible';
-  if (status === 'rejected') return 'Rejected';
-  return 'Waiting for first approved deposit';
+  const labels = {
+    paid: 'Bonus Successfully Added',
+    pending: 'Pending — Orders Required',
+    eligible: 'Eligible',
+    rejected: 'Rejected',
+    waiting: 'Waiting for First Approved Deposit'
+  };
+
+  return labels[status] || labels.waiting;
 }
 
 function referralStatusClass(status) {
@@ -62,14 +71,15 @@ async function loadReferralData() {
         `${window.location.origin}/register.html?ref=${encodeURIComponent(data.referral_code || '')}`;
     }
 
+    // Referral overview.
     if (stats) {
       const statItems = [
-        ['Total referrals', data.total_referrals || 0],
-        ['Active referrals', data.active_referrals || 0],
-        ['Referral deposits', `Rs ${referralMoney(data.referral_deposit_total)}`],
-        ['Completed orders', data.completed_orders || 0],
-        ['Pending bonus', `Rs ${referralMoney(data.pending_bonus)}`],
-        ['Paid bonus', `Rs ${referralMoney(data.total_bonus)}`]
+        ['Total Registered Referrals', data.total_referrals || 0],
+        ['Active Referrals', data.active_referrals || 0],
+        ['Referral Deposits', `Rs ${referralMoney(data.referral_deposit_total)}`],
+        ['Completed Orders', data.completed_orders || 0],
+        ['Pending Bonus', `Rs ${referralMoney(data.pending_bonus)}`],
+        ['Paid Bonus', `Rs ${referralMoney(data.total_bonus)}`]
       ];
 
       stats.innerHTML = statItems.map(([label, value]) => `
@@ -82,72 +92,112 @@ async function loadReferralData() {
 
     renderReferralRules(data.rules);
 
+    // Referral members.
     if (tbody) {
-      if (!data.referrals || data.referrals.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="loading">No referrals yet. Share your referral link to invite members.</td></tr>';
+      const referrals = data.referrals || [];
+
+      if (!referrals.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="loading">
+              No referrals yet. Share your referral link to invite members.
+            </td>
+          </tr>
+        `;
       } else {
-        tbody.innerHTML = data.referrals.map(referral => {
+        tbody.innerHTML = referrals.map(referral => {
           const completed = Number(referral.completed_orders || 0);
-          const required = Number(referral.required_orders || 2);
-          const remaining = Number(referral.remaining_orders ?? Math.max(0, required - completed));
+          const required = Number(referral.required_orders ?? 2);
+          const remaining = Math.max(
+            0,
+            Number(referral.remaining_orders ?? required - completed)
+          );
+
           const progress = required > 0
-            ? Math.min(100, Math.round((completed / required) * 100))
+            ? Math.min(100, Math.round(completed / required * 100))
             : 100;
 
-          const status = referral.bonus_status === 'paid'
-            ? 'paid'
-            : referral.bonus_status === 'pending'
-              ? 'pending'
-              : referral.status === 'paid'
-                ? 'paid'
+          const status = referral.bonus_status === 'paid' ||
+            referral.status === 'paid'
+              ? 'paid'
+              : referral.bonus_status === 'pending'
+                ? 'pending'
                 : referral.status === 'eligible'
                   ? 'eligible'
-                  : 'waiting';
+                  : referral.bonus_status === 'rejected'
+                    ? 'rejected'
+                    : 'waiting';
 
           let progressText = `${completed}/${required} completed`;
-          if (status !== 'paid' && remaining > 0) {
-            progressText += ` · ${remaining} remaining`;
-          } else if (status === 'paid') {
+
+          if (status === 'paid') {
             progressText = 'Requirement completed';
+          } else if (remaining > 0) {
+            progressText += ` · ${remaining} remaining`;
           }
+
+          const name =
+            referral.referred_name ||
+            referral.referred?.full_name ||
+            'User';
+
+          const email =
+            referral.referred_email ||
+            referral.referred?.email ||
+            '-';
+
+          const joined =
+            referral.referred?.created_at ||
+            referral.created_at;
 
           return `
             <tr>
-              <td>${referralEscape(referral.referred?.full_name || 'User')}</td>
-              <td>${referralEscape(referral.referred?.email || '-')}</td>
-              <td>${referral.created_at ? new Date(referral.created_at).toLocaleDateString() : '-'}</td>
+              <td>${referralEscape(name)}</td>
+              <td>${referralEscape(email)}</td>
+              <td>${joined ? new Date(joined).toLocaleDateString() : '-'}</td>
               <td>Rs ${referralMoney(referral.first_approved_deposit)}</td>
               <td>${completed}</td>
               <td>
                 <div class="referral-progress">
                   <span>${referralEscape(progressText)}</span>
                   <div class="referral-progress-track">
-                    <div class="referral-progress-fill" style="width:${progress}%"></div>
+                    <div
+                      class="referral-progress-fill"
+                      style="width:${progress}%"
+                    ></div>
                   </div>
                 </div>
               </td>
               <td>${Number(referral.bonus_percent || 0)}%</td>
               <td>Rs ${referralMoney(referral.bonus_amount)}</td>
-              <td><span class="referral-status ${status}">${referralEscape(referralStatusLabel(status))}</span></td>
+              <td>
+                <span class="referral-status ${status}">
+                  ${referralEscape(referralStatusLabel(status))}
+                </span>
+              </td>
             </tr>
           `;
         }).join('');
       }
     }
 
+    // Referral bonus history.
     if (bonusBody) {
       const bonuses = data.bonuses || [];
 
       bonusBody.innerHTML = bonuses.length
         ? bonuses.map(bonus => {
             const status = bonus.status || 'pending';
-            const details = status === 'paid'
-              ? 'Automatically credited to your balance'
-              : status === 'pending'
-                ? 'Waiting for 2 completed orders'
-                : status === 'rejected'
-                  ? 'Bonus rejected'
-                  : 'Waiting for eligibility';
+
+            let details = 'Waiting for first approved deposit';
+
+            if (status === 'paid') {
+              details = 'Automatically credited to your balance';
+            } else if (status === 'pending') {
+              details = 'Waiting for required completed orders';
+            } else if (status === 'rejected') {
+              details = 'Bonus rejected';
+            }
 
             return `
               <tr>
@@ -157,8 +207,16 @@ async function loadReferralData() {
                     ${referralEscape(referralStatusLabel(status))}
                   </span>
                 </td>
-                <td>${bonus.created_at ? new Date(bonus.created_at).toLocaleString() : '-'}</td>
-                <td>${bonus.paid_at ? new Date(bonus.paid_at).toLocaleString() : '-'}</td>
+                <td>
+                  ${bonus.created_at
+                    ? new Date(bonus.created_at).toLocaleString()
+                    : '-'}
+                </td>
+                <td>
+                  ${bonus.paid_at
+                    ? new Date(bonus.paid_at).toLocaleString()
+                    : '-'}
+                </td>
                 <td>${referralEscape(details)}</td>
               </tr>
             `;
@@ -170,11 +228,21 @@ async function loadReferralData() {
     console.error('Referral page error:', error);
 
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="9" class="loading">Failed to load referrals. Please refresh the page.</td></tr>';
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9" class="loading">
+            Failed to load referrals. Please refresh the page.
+          </td>
+        </tr>
+      `;
     }
 
     if (bonusBody) {
-      bonusBody.innerHTML = '<tr><td colspan="5">Unable to load bonus history</td></tr>';
+      bonusBody.innerHTML = `
+        <tr>
+          <td colspan="5">Unable to load bonus history</td>
+        </tr>
+      `;
     }
 
     if (typeof showToast === 'function') {
@@ -191,34 +259,41 @@ function renderReferralRules(rules) {
   const tier1 = Number(rules.min_referrals_tier1 ?? 1);
   const tier2 = Number(rules.min_referrals_tier2 ?? 10);
   const tier3 = Number(rules.min_referrals_tier3 ?? 20);
+
   const pct1 = Number(rules.percent_tier1 ?? 2);
   const pct2 = Number(rules.percent_tier2 ?? 3);
   const pct3 = Number(rules.percent_tier3 ?? 5);
+
   const minDeposit = Number(rules.min_deposit_amount ?? 0);
 
-  const rulesList = document.querySelector('#referralRules .referral-rules-list');
+  const rulesList = document.querySelector(
+    '#referralRules .referral-rules-list'
+  );
+
   if (rulesList) {
     rulesList.innerHTML = `
-      <li>Every new member who registers using your referral link is counted.</li>
+      <li>Every new member who registers using your referral link is counted immediately.</li>
       <li>Commission is calculated only on the referred user's first approved deposit.</li>
       <li>${tier1}–${tier2 - 1} registered referrals: ${pct1}% commission.</li>
       <li>${tier2}–${tier3 - 1} registered referrals: ${pct2}% commission.</li>
       <li>${tier3} or more registered referrals: ${pct3}% commission.</li>
       <li>Minimum qualifying first deposit: Rs ${referralMoney(minDeposit)}.</li>
-      <li>The bonus stays pending until the referred user completes ${required} successful orders.</li>
-      <li>After the required orders, the bonus is automatically added to your balance.</li>
+      <li>The bonus remains pending until ${required} successful orders are completed.</li>
+      <li>After the required orders, the bonus is automatically credited to your balance.</li>
       <li>No administrator approval is required for referral payouts.</li>
     `;
   }
 
   if (note) {
     note.textContent =
-      `Your referral bonus is calculated on the first approved deposit. The bonus is credited automatically after ${required} completed orders.`;
+      `Your commission is based on the first approved deposit. The bonus is automatically credited after ${required} completed orders.`;
   }
 }
 
+// Copy referral link.
 async function copyLink() {
   const link = document.getElementById('referralLink');
+
   if (!link || !link.value) {
     if (typeof showToast === 'function') {
       showToast('Referral link is not ready yet', 'error');
@@ -232,13 +307,18 @@ async function copyLink() {
     } else {
       link.focus();
       link.select();
+
       const copied = document.execCommand('copy');
-      if (!copied) throw new Error('Copy failed');
+
+      if (!copied) {
+        throw new Error('Copy failed');
+      }
     }
 
     if (typeof showToast === 'function') {
       showToast('Referral link copied', 'success');
     }
+
   } catch (error) {
     link.focus();
     link.select();

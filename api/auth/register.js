@@ -61,7 +61,7 @@ module.exports = async (req, res) => {
       throw new Error('Supabase admin client is not configured');
     }
 
-    // Find referrer before creating the new account
+    // Find referrer using referral code.
     let referrer = null;
 
     if (requestedReferral) {
@@ -78,7 +78,7 @@ module.exports = async (req, res) => {
       }
     }
 
-    // Create authentication account using the public Supabase client
+    // Create authentication account.
     const { data: authData, error: authError } =
       await supabase.auth.signUp({
         email,
@@ -101,11 +101,12 @@ module.exports = async (req, res) => {
 
     const userId = authData.user.id;
 
+    // Prevent self-referral.
     if (referrer && referrer.id === userId) {
       referrer = null;
     }
 
-    // Check if an Auth trigger already created the profile
+    // Check whether an Auth trigger already created the profile.
     const { data: existingProfile, error: profileLookupError } =
       await supabaseAdmin
         .from('profiles')
@@ -121,7 +122,7 @@ module.exports = async (req, res) => {
       referralCode = await generateUniqueReferralCode();
     }
 
-    // referred_by is a UUID, not a referral code
+    // Store the referrer's UUID, not their referral code.
     const referredBy =
       existingProfile?.referred_by ||
       (referrer ? referrer.id : null);
@@ -174,12 +175,12 @@ module.exports = async (req, res) => {
       }
     }
 
-    // Create referral record even if the profile already existed
+    // Create referral record using the actual database columns.
     if (referrer) {
       const { data: existingReferral, error: referralLookupError } =
         await supabaseAdmin
           .from('referrals')
-          .select('id')
+          .select('id, referrer_id, referred_id')
           .eq('referred_id', userId)
           .maybeSingle();
 
@@ -190,9 +191,18 @@ module.exports = async (req, res) => {
           await supabaseAdmin
             .from('referrals')
             .insert({
+              user_id: referrer.id,
               referrer_id: referrer.id,
               referred_id: userId,
-              status: 'pending'
+              referred_user_id: userId,
+              referral_code: referrer.referral_code,
+              referred_email: email,
+              status: 'pending',
+              commission: 0,
+              total_deposit: 0,
+              completed_orders: 0,
+              bonus_percent: 0,
+              bonus_amount: 0
             });
 
         if (
